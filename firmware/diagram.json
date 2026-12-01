@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "author": "SmartHome IoT Team",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": -220,
+      "left": -260,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -40,
+      "left": -260,
+      "attrs": { "temperature": "28.5", "humidity": "65" }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic",
+      "top": 120,
+      "left": -290,
+      "attrs": { "distance": "120" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_soil",
+      "top": 290,
+      "left": -320,
+      "attrs": { "value": "560" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_pm25",
+      "top": 290,
+      "left": -200,
+      "attrs": { "value": "120" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_ups",
+      "top": 290,
+      "left": -80,
+      "attrs": { "value": "950" }
+    },
+    {
+      "type": "wokwi-membrane-keypad",
+      "id": "keypad",
+      "top": -250,
+      "left": 270,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw_door1",
+      "top": 140,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw_door2",
+      "top": 230,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": 140,
+      "left": 410,
+      "attrs": { "transistor": "npn" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_load",
+      "top": 260,
+      "left": 510,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_load",
+      "top": 330,
+      "left": 485,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_oled",
+      "top": -250,
+      "left": -260,
+      "attrs": { "text": "OLED 128x64 (I2C 0x3C)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_soil",
+      "top": 370,
+      "left": -340,
+      "attrs": { "text": "Soil (GPIO34)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_pm25",
+      "top": 370,
+      "left": -220,
+      "attrs": { "text": "PM2.5 (GPIO35)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_ups",
+      "top": 370,
+      "left": -95,
+      "attrs": { "text": "UPS V (GPIO32)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_keypad",
+      "top": -280,
+      "left": 270,
+      "attrs": { "text": "Keypad 3x4 (C4 unused)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_door1",
+      "top": 115,
+      "left": 240,
+      "attrs": { "text": "Door 1 (GPIO25)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_door2",
+      "top": 205,
+      "left": 240,
+      "attrs": { "text": "Door 2 (GPIO27)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_relay",
+      "top": 115,
+      "left": 410,
+      "attrs": { "text": "Relay (GPIO23)" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "oled:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "oled:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "oled:SDA", "esp:21", "blue", [ "v0" ] ],
+    [ "oled:SCL", "esp:22", "yellow", [ "v0" ] ],
+
+    [ "dht:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "dht:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "dht:SDA", "esp:26", "green", [ "v0" ] ],
+
+    [ "ultrasonic:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "ultrasonic:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "ultrasonic:TRIG", "esp:19", "orange", [ "v0" ] ],
+    [ "ultrasonic:ECHO", "esp:18", "cyan", [ "v0" ] ],
+
+    [ "pot_soil:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot_soil:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pot_soil:SIG", "esp:34", "purple", [ "v0" ] ],
+
+    [ "pot_pm25:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot_pm25:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pot_pm25:SIG", "esp:35", "purple", [ "v0" ] ],
+
+    [ "pot_ups:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot_ups:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pot_ups:SIG", "esp:32", "purple", [ "v0" ] ],
+
+    [ "sw_door1:1", "esp:GND.3", "black", [ "v0" ] ],
+    [ "sw_door1:2", "esp:25", "gold", [ "v0" ] ],
+
+    [ "sw_door2:1", "esp:GND.3", "black", [ "v0" ] ],
+    [ "sw_door2:2", "esp:27", "gold", [ "v0" ] ],
+
+    [ "keypad:R1", "esp:13", "green", [ "v0" ] ],
+    [ "keypad:R2", "esp:14", "green", [ "v0" ] ],
+    [ "keypad:R3", "esp:16", "green", [ "v0" ] ],
+    [ "keypad:R4", "esp:17", "green", [ "v0" ] ],
+    [ "keypad:C1", "esp:33", "blue", [ "v0" ] ],
+    [ "keypad:C2", "esp:4", "blue", [ "v0" ] ],
+    [ "keypad:C3", "esp:5", "blue", [ "v0" ] ],
+
+    [ "relay:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay:IN", "esp:23", "magenta", [ "v0" ] ],
+
+    [ "relay:COM", "esp:5V", "red", [ "v0" ] ],
+    [ "relay:NO", "led_load:A", "orange", [ "v0" ] ],
+    [ "led_load:C", "r_load:1", "black", [ "v0" ] ],
+    [ "r_load:2", "esp:GND.2", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

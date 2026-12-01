@@ -1,0 +1,46 @@
+# PROMPT_TRACE — Nhật ký Định dạng Prompt & Yêu cầu Người dùng
+
+> Tệp này lưu vết mọi yêu cầu cốt lõi của người dùng theo cấu trúc chuẩn hóa (**Raw Intent $\rightarrow$ Formatted Spec $\rightarrow$ Conflict/Quality Check $\rightarrow$ Outcome**) để đảm bảo tính nhất quán dài hạn cho AI Agent.
+
+---
+
+## [TRACE-01] 2026-12-01 — Khảo sát & Phát hiện Xung đột Tài liệu Đầu vào
+- **Raw Prompt:** *"Nhận diện toàn bộ @[references] và phân tích chi tiết."*
+- **Formatted Spec:**
+  - *Mục tiêu:* Phân tích toàn diện 8 tệp trong `references/`, đối chiếu chéo yêu cầu giữa `phieu-cham.md`, `OVERVIEW.md`, `TECHNICAL.md`, `GUIDE.md` và `WOKWI...SPEC.md`.
+  - *Ràng buộc:* Không suy diễn thông số không có trong tệp; chỉ rõ mâu thuẫn kiến trúc.
+- **Phát hiện Xung đột / Rủi ro:**
+  - `TECHNICAL.md` & `GUIDE.md` ban đầu dùng **Flutter + HTTP Polling**, mâu thuẫn trực tiếp với `phieu-cham.md` (**React Native 60% + MQTT Broker 20%**).
+  - Khung code `main.cpp` có lỗi thiếu `door2`, thiếu `PIN_UPS_ADC`, tự tưới ghi đè lệnh tay, sai tên part Wokwi (`wokwi-ssd1306` vs `board-ssd1306`).
+- **Outcome:** Lập báo cáo phân tích toàn diện, làm tiền đề cho `references/plan.md`.
+
+---
+
+## [TRACE-02] 2026-12-01 — Đồng bộ Hóa Hệ thống Tài liệu Lõi (`/docs` & `README.md`)
+- **Raw Prompt:** *"Nhận diện @[references/plan.md] thực hiện đồng bộ hóa tài liệu, có thể tối ưu theo hướng bạn đề xuất."*
+- **Formatted Spec:**
+  - *Mục tiêu:* Hợp nhất kiến trúc **Hybrid MQTT + REST API**, chuyển Mobile sang **React Native (TypeScript)**, chuẩn hóa **06 đầu mục bàn giao**, tạo `README.md` và 7 tệp `docs/00-INDEX.md`..`06-testing-handover.md`.
+  - *Tối ưu bổ sung:* Quy hoạch Topic Tree 9 nhánh (QoS 1, Retain, LWT), bổ sung hysteresis tưới cây + `manualRelayOverride`, bắt đột nhập cả 2 cửa, đọc điện áp UPS `GPIO 32`.
+- **Outcome:** Hoàn thành đồng bộ `README.md`, `docs/*` (`v2.0`), và cập nhật `OVERVIEW.md`, `TECHNICAL.md`, `GUIDE.md`.
+
+---
+
+## [TRACE-03] 2026-12-01 — Khởi tạo Monorepo Scaffolding (Phase 0) & Wokwi Firmware (Phase 1)
+- **Raw Prompt (Tổng hợp 2 lượt):** *"Triển khai Bài Lab 1 có phải theo cấu trúc file của @[references/new-esp32-project]? ... Thực thi Giai đoạn 0 ngay bây giờ. ... Triển khai toàn diện Giai đoạn 1."*
+- **Formatted Spec:**
+  - *Mục tiêu:* Dựng khung Monorepo (`firmware/`, `server/`, `mobile/`, `.gitignore`, `.env.example`, `docker-compose.yml`), sau đó triển khai `firmware/` theo chuẩn **Wokwi Web** (`sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`).
+  - *Kiểm soát chất lượng:* Tra cứu trực tiếp tài liệu Wokwi để dùng `board-ssd1306` (thay `wokwi-ssd1306` đã ngừng khuyến nghị), gán giá trị khởi tạo an toàn cho 3 biến trở (`560`, `120`, `950`), dùng **ArduinoJson v7** (`JsonDocument`, `.to<JsonObject>()`), và kiểm chứng 100% pinout giữa `diagram.json` và `sketch.ino`.
+- **Outcome:** Hoàn tất Phase 0 & Phase 1 với 0 xung đột chân GPIO (`21` parts, `40` connections).
+
+---
+
+## [TRACE-04] 2026-12-01 — Chốt Hạ tầng Cloud Hướng 1, Xây dựng Hệ thống Điều hành Agent & Push GitHub
+- **Raw Prompt:** *"Nhận diện toàn bộ dự án. Viết tài liệu, hướng dẫn agent để: Lưu vết prompt (formatted), nhu cầu; Push github mỗi lần triển khai; tự động cất tài liệu tham khảo vào đúng chỗ để dễ tìm, tập trung vào tài liệu chính thức; xây dựng hệ thống mã nguồn, tài liệu phân tầng; tự xây dựng nhận thức cốt lõi lâu dài; lưu vết luồng làm việc hiệu quả & trích dẫn dòng tài liệu; format prompt người dùng tránh mâu thuẫn/suy giảm chất lượng. Update: Cập nhật hệ thống tài liệu (tham khảo @[references/UPDATE], viết GUIDE.md version 2, giữ file cũ)."*
+- **Formatted Spec:**
+  - *Mục tiêu 1 (Agent OS & Traceability):* Thiết lập `AGENTS.md` + `.agents/memory/{PROJECT_CORE.md, PROMPT_TRACE.md, PHASE_RETROSPECTIVE.md}` + `.agents/skills/{prompt-architect, phase-release-git}/SKILL.md` + `references/GUIDE.v2.md` (giữ nguyên `references/GUIDE.md`).
+  - *Mục tiêu 2 (Chuyển đổi Tài liệu & Firmware sang Hướng 1):* Áp dụng kế hoạch trong `references/UPDATE/acad_mobileII-final-project-agent-guide-update.md` để cập nhật `README.md`, `docs/00..06`, `firmware/sketch.ino` (`WiFiClientSecure` `:8883`, tăng stack `TaskCloudSync` lên `16384` chống tràn stack mbedTLS), `.env.example`, `server/.env.example`, `docker-compose.yml`.
+  - *Mục tiêu 3 (GitHub Release):* Kiểm tra không còn tham chiếu cũ (`9001`, `1883`, `mosquitto.conf`, `pwfile` trong `/docs` & `README.md`), rà soát không lộ secret, commit & `git push origin main`.
+- **Conflict / Quality Check:**
+  - Bảo toàn tuyệt đối các tệp cũ trong `references/` (`GUIDE.md` giữ nguyên, viết mới `GUIDE.v2.md`).
+  - Chủ động phát hiện rủi ro tràn stack FreeRTOS khi chuyển `PubSubClient` từ `WiFiClient` sang `WiFiClientSecure` (`8192` $\rightarrow$ `16384` bytes).
+- **Outcome:** Đã hoàn tất thiết lập Agent OS (`AGENTS.md`, `.agents/memory/*`, `.agents/skills/*`), tạo mới `references/GUIDE.v2.md` (giữ nguyên `references/GUIDE.md`), chuyển đổi toàn bộ `README.md` + `docs/00..06` + `firmware/sketch.ino` (`WiFiClientSecure` `:8883`, stack `16384B`) + `.env.example` + `docker-compose.yml` sang **Hướng 1**, kiểm tra 0 link gãy / 0 secret rò rỉ và đồng bộ lên GitHub `origin/main`.

@@ -1,0 +1,41 @@
+# PHASE_RETROSPECTIVE — Nhật ký Luồng Làm việc Hiệu quả & Trích dẫn Tài liệu
+
+> Ghi nhận các chiến lược thực thi mang lại hiệu quả cao nhất theo từng Phase, **tài liệu & số dòng chính xác đã tham khảo**, và **bài học xử lý các vấn đề kỹ thuật khó**.
+
+---
+
+## Phase 0 & Đồng bộ Tài liệu Nền tảng (`v2.0`)
+- **Luồng làm việc hiệu quả nhất:** Đọc **toàn bộ** thư mục đầu vào trước khi viết 1 dòng code hay tài liệu (Audit-First), lập bảng ma trận đối chiếu mâu thuẫn với `phieu-cham.md` rồi chạy script Python kiểm tra từ khóa lỗi thời và broken links sau khi xuất `/docs`.
+- **Tài liệu & dòng đã khai thác:**
+  - `references/phieu-cham.md#L10-L53`: Xác định 06 đầu mục nộp bài và tỷ trọng bắt buộc **React Native 60% – Broker/Server 20% – ESP32 20%**, từ đó loại bỏ hoàn toàn phương án Flutter + thuần HTTP Polling.
+  - `references/plan.md#L1-L50`: Khung chuyển đổi 4 trụ cột MECE sang React Native + Hybrid MQTT/REST + `wokwi-membrane-keypad`.
+- **Vấn đề khó đã giải quyết:**
+  - *Xung đột tự tưới vs điều khiển từ xa:* Bổ sung **Hysteresis (`< 30%` bật / `>= 45%` tắt)** và cờ `manualRelayOverride` để `TaskSensors` không ghi đè lệnh điều khiển từ Mobile App mỗi 2 giây.
+
+---
+
+## Phase 1 — Thiết bị Biên Mô phỏng Wokwi (`firmware/`)
+- **Luồng làm việc hiệu quả nhất:**
+  1. Tra cứu trực tiếp tài liệu chính thức của Wokwi trước khi sinh `diagram.json` và `sketch.ino` (thay vì tin hoàn toàn vào bảng liệt kê cũ).
+  2. Viết script Python kiểm tra chéo (Parity Check) giữa mọi ID/pin trong `diagram.json` và hằng số `#define PIN_*` trong `sketch.ino` để loại bỏ 100% lỗi nối nhầm chân.
+- **Tài liệu & dòng đã khai thác:**
+  - `references/WOKWI ONLINE ESP32 SIMULATOR — TECHNICAL SPECIFICATION DOCUMENT.md#L82-L92`: Phân biệt cấu trúc Wokwi Web (`sketch.ino`, `diagram.json`, `libraries.txt`) so với PlatformIO local IDE (`wokwi.toml`), chọn Wokwi Web để tối ưu việc nộp Public Link.
+  - `references/WOKWI...SPEC.md#L161, #L211`: Cách dùng `wokwi-membrane-keypad` (bỏ trống `C4` để thành 3x4) và `wokwi-text` để chú thích sơ đồ gọn gàng.
+  - *Mẫu khởi tạo Wokwi đầu vào (đã tích hợp vào `firmware/`):* Xác định bo mạch chuẩn `board-esp32-devkit-c-v4` và kết nối `$serialMonitor`.
+  - *Tài liệu ngoài Wokwi đã đối chiếu:* Xác minh `wokwi-ssd1306` đã ngừng khuyến nghị, phải dùng `board-ssd1306` (`VCC`, `GND`, `SDA`, `SCL`), và `ArduinoJson` v7 bỏ `StaticJsonDocument`/`createNestedObject` để dùng `JsonDocument`/`.to<JsonObject>()`.
+- **Vấn đề khó đã giải quyết:**
+  - *Khởi động kích hoạt báo động giả:* Các biến trở `wokwi-potentiometer` mặc định có `attrs.value = "0"` khiến lúc boot `soil = 0%` (bật bơm ngay) và `UPS = 0V` (báo mất điện ngay). Đã đặt `attrs.value` khởi đầu lần lượt `"560"`, `"120"`, `"950"`.
+  - *Xung đột Wi-Fi & ADC:* Ép toàn bộ 3 biến trở vào **ADC1** (`GPIO 32, 34, 35`) tránh bị Wi-Fi driver chiếm **ADC2**.
+
+---
+
+## Phase 1.5 — Chuyển đổi Tài liệu sang Hướng 1 (Cloud Miễn phí) & Thiết lập Agent OS
+- **Luồng làm việc hiệu quả nhất:** Áp dụng mô hình **Contract-First** kết hợp phân tích hiện trạng máy cục bộ (Debian 13 Xfce) trước khi chọn stack triển khai; tách bạch hoàn toàn lớp điều hành Agent (`AGENTS.md` + `.agents/`), tài liệu chính thức (`docs/`) và kho tham khảo đóng băng (`references/`).
+- **Tài liệu & dòng đã khai thác:**
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-02.md#L70-L120`: Bảng đánh giá khả thi 6 nhóm chức năng SmartHome (ưu tiên Nhóm 2, 3, 5, 6 đạt `85–95/100`, tránh sa đà vào Camera AI hay HCL).
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-02.md#L126-L162`: Quy trình **Contract-First** phát triển song song Wokwi và React Native (test bằng MQTTX) ngay sau khi dựng Broker.
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-02.md#L288-L325`: Phân tích kỹ thuật giải thích lý do **Render Free chặn raw TCP `:1883`** và ngủ đông sau 15 phút $\rightarrow$ chốt **Hướng 1** (`HiveMQ Cloud Serverless 8883/8884` + `Render` + `Neon/Supabase` + `Upstash`).
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-update.md#L94-L157`: Ma trận cập nhật 8 tệp `/docs` + `README.md` + 3 tệp cấu hình/code và bộ 4 tiêu chí rà soát hậu cập nhật (cấm sót `9001`, `1883`, `mosquitto.conf`, `pwfile`).
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-update.md#L164-L289`: Kết quả rà soát công cụ trên Debian 13 (`git 2.47.3`, `node v22.23.4`, `npm 10.9.9`, thiếu `docker`/`java`/`adb`) $\rightarrow$ hướng dẫn cài `mosquitto-clients` và ưu tiên Expo Go cho React Native.
+- **Vấn đề khó đã giải quyết:**
+  - *Tràn Stack FreeRTOS khi bật TLS (`WiFiClientSecure`) trên ESP32:* Chuyển từ TCP `:1883` (`WiFiClient`) sang MQTTS `:8883` (`WiFiClientSecure`) dùng thư viện `mbedTLS` tiêu tốn nhiều bộ nhớ ngăn xếp khi handshake. Đã tăng stack của `TaskCloudSync` từ `8192` lên **`16384` bytes** và thêm `espClient.setInsecure()` để ngăn crash `Stack canary watchpoint triggered` khi kết nối HiveMQ Cloud Serverless.

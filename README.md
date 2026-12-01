@@ -1,6 +1,6 @@
-# Hệ thống Giám sát Môi trường & Kiểm soát An ninh SmartHome IoT
+# Hệ thống Giám sát Môi trường & Kiểm soát An ninh SmartHome IoT (`acad_mobileII-IoT`)
 
-> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai:** 100% Mô phỏng Wokwi + Mosquitto MQTT Broker + Node.js/TypeScript Backend + React Native App
+> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai (Hướng 1):** 100% Mô phỏng Wokwi + **HiveMQ Cloud Serverless** (MQTTS/WSS TLS) + **Render** (Node.js/TS) + **Neon** (PostgreSQL) + **Upstash** (Redis) + **React Native App**
 
 ---
 
@@ -9,7 +9,7 @@
 | STT | Hạng mục nộp bài (`phieu-cham.md`) | Trọng số | Liên kết công khai (Public URL) | Vị trí trong Repo |
 | :---: | :--- | :---: | :--- | :--- |
 | **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | `[Chèn Link GitHub / Google Drive]` | `mobile/` |
-| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub + Swagger Cloud URL]` | `server/` |
+| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub + Render Swagger URL]` | `server/` |
 | **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | `[Chèn Link Wokwi Public Project]` | `firmware/` |
 | **4** | **Báo cáo đồ án (Word/PDF)** | *Gồm trong A,B,C* | `[Chèn Link Google Drive / PDF]` | [`docs/`](./docs/00-INDEX.md) |
 | **5** | **Slide thuyết trình** | *Gồm trong A,B,C* | `[Chèn Link Slide thuyết trình]` | `docs/` |
@@ -17,13 +17,14 @@
 
 ---
 
-## Kiến trúc Tổng thể 3 Tầng (Hybrid MQTT + REST API)
+## Kiến trúc Tổng thể 3 Tầng (Hybrid MQTT TLS + REST API)
 
 ```mermaid
 flowchart LR
-    ESP["Wokwi ESP32 Edge\n(FreeRTOS Dual-Core + PubSubClient)"] <-->|"MQTT TCP :1883 / TLS :8883\n(Wi-Fi Wokwi-GUEST)"| Broker["Mosquitto MQTT Broker\n(Auth + ACL + QoS 1 + Retain + LWT)"]
-    Broker <-->|"MQTT Sub/Pub"| Server["Node.js / TypeScript Backend\n(Rule Engine + PostgreSQL + BullMQ/Redis)"]
-    Broker <-->|"MQTT WS :9001 / WSS :9443"| Mobile["React Native App (TypeScript)\n(Clean Arch + MVVM)"]
+    ESP["Wokwi ESP32 Edge\n(FreeRTOS Dual-Core + WiFiClientSecure)"] <-->|"MQTTS TLS :8883\n(Wi-Fi Wokwi-GUEST)"| Broker["HiveMQ Cloud Serverless\n(Auth + Access Mgmt + QoS 1 + Retain + LWT)"]
+    Broker <-->|"MQTTS TLS :8883"| Server["Render Cloud Backend\n(Node.js/TS + Rule Engine + BullMQ)"]
+    Server <-->|"SSL"| DB[("Neon PostgreSQL\n& Upstash Redis")]
+    Broker <-->|"MQTT over WSS :8884"| Mobile["React Native App (TypeScript)\n(Clean Arch + MVVM)"]
     Server <-->|"HTTPS REST API\n(Auth, History, Rules, PIN, Token)"| Mobile
     Server -->|"FCM v1 / APNs"| Mobile
 ```
@@ -31,14 +32,16 @@ flowchart LR
 ## Cấu trúc Thư mục Dự án
 
 ```plaintext
-smarthome-iot-project/
+acad_mobileII-IoT/
+├── AGENTS.md                          # Hiến pháp điều hành AI Agent (luồng, prompt gate, release)
+├── .agents/                           # Bộ nhớ dài hạn (PROJECT_CORE, PROMPT_TRACE, PHASE_RETROSPECTIVE) & Skills
 ├── README.md                          # Trang chủ dự án & Bảng 06 Link bàn giao
-├── docker-compose.yml                 # Mosquitto Broker, Node.js API, PostgreSQL, Redis
-├── firmware/                          # Bài Lab 1 (20%): ESP32 FreeRTOS MQTT & Wokwi diagram.json
-├── server/                            # Bài Lab 2 (20%): Mosquitto (conf, acl) & Backend Node.js/TS
-├── mobile/                            # Bài Lab 3 (60%): React Native (TypeScript, Clean Arch + MVVM)
-├── docs/                              # Hệ thống tài liệu kỹ thuật 6 chương + Rubric Mapping
-└── references/                        # Hồ sơ tham chiếu gốc, Phiếu chấm & Đặc tả Wokwi
+├── docker-compose.yml                 # Dự phòng chạy cục bộ (Hướng 2/3) — Cloud chính thức dùng Hướng 1
+├── firmware/                          # Bài Lab 1 (20%): ESP32 FreeRTOS MQTTS (:8883) & Wokwi diagram.json
+├── server/                            # Bài Lab 2 (20%): Node.js/TS Backend (Render), Prisma (Neon), Script test ACL
+├── mobile/                            # Bài Lab 3 (60%): React Native (TypeScript, Clean Arch + MVVM, WSS :8884)
+├── docs/                              # Hệ thống tài liệu kỹ thuật chính thức (Single Source of Truth)
+└── references/                        # Kho tài liệu tham khảo gốc, Phiếu chấm, GUIDE.v2.md & Đặc tả Wokwi
 ```
 
 ## Hệ thống Tài liệu Kỹ thuật (`/docs`)
@@ -46,8 +49,7 @@ smarthome-iot-project/
 - **[Mục lục Tổng thể & Đối chiếu Phiếu chấm (00-INDEX)](./docs/00-INDEX.md)**
 - **[Chương 1: Tổng quan Hệ thống & Kiến trúc 3 tầng](./docs/01-system-overview.md)**
 - **[Chương 2: Thiết kế Mô phỏng Phần cứng Wokwi & Firmware FreeRTOS](./docs/02-hardware-wokwi.md)**
-- **[Chương 3: Thiết kế MQTT Broker, CSDL PostgreSQL & Cloud REST API](./docs/03-broker-backend-api.md)**
+- **[Chương 3: Thiết kế HiveMQ Cloud Broker, CSDL Neon & Render REST API](./docs/03-broker-backend-api.md)**
 - **[Chương 4: Hệ thống Cảnh báo Thời gian thực (Push Notification)](./docs/04-push-notification.md)**
 - **[Chương 5: Phân tích Thiết kế UML & Kiến trúc React Native](./docs/05-uml-react-native-arch.md)**
 - **[Chương 6: Kịch bản Kiểm thử E2E & Danh mục Bàn giao](./docs/06-testing-handover.md)**
-# acad_mobileII-IoT

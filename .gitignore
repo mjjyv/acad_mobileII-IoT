@@ -1,0 +1,58 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.p12
+*.p8
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk-*.json
+
+# Firmware / PlatformIO / Wokwi local build
+.pio/
+.vscode/.browse.c_cpp.db*
+firmware/.pio/
+firmware/build/
+
+# Server / Node.js / TypeScript / Prisma
+build/
+dist/
+server/dist/
+server/build/
+server/coverage/
+server/prisma/*.db
+
+# Mosquitto runtime data & logs (giữ lại thư mục rỗng nếu cần)
+server/mosquitto/data/*
+server/mosquitto/log/*
+!server/mosquitto/data/.gitkeep
+!server/mosquitto/log/.gitkeep
+server/mosquitto/config/pwfile
+
+# Mobile / React Native / Expo / Android / iOS
+mobile/dist/
+mobile/.expo/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/ios/*.xcworkspace/xcuserdata/
+*.jks
+*.keystore
+*.hprof
+.metro-health-check*
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

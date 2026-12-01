@@ -1,0 +1,99 @@
+# ==============================================================================
+# LƯU Ý QUAN TRỌNG:
+# Tệp `docker-compose.yml` này chỉ dùng để chạy kiểm thử cục bộ (Hướng 2 hoặc Hướng 3).
+# Hạ tầng triển khai chính thức của dự án sử dụng HƯỚNG 1 (Đám mây Miễn phí Toàn phần):
+#   - MQTT Broker: HiveMQ Cloud Serverless (MQTTS :8883 / WSS :8884)
+#   - Backend API: Render Web Service | PostgreSQL: Neon/Supabase | Redis: Upstash
+# ==============================================================================
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: smarthome-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883" # MQTT over TCP (ESP32 Wokwi & Backend Node.js)
+      - "9001:9001" # MQTT over WebSockets (React Native App)
+    volumes:
+      - ./server/mosquitto/config:/mosquitto/config
+      - ./server/mosquitto/data:/mosquitto/data
+      - ./server/mosquitto/log:/mosquitto/log
+    networks:
+      - smarthome-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: smarthome-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smarthome}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smarthome_example_password}
+      POSTGRES_DB: ${POSTGRES_DB:-smarthome_iot}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smarthome} -d ${POSTGRES_DB:-smarthome_iot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarthome-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: smarthome-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarthome-net
+
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: smarthome-backend
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: ${PORT:-3000}
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-smarthome}:${POSTGRES_PASSWORD:-smarthome_example_password}@postgres:5432/${POSTGRES_DB:-smarthome_iot}?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-sk_example_jwt_secret_change_me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      MQTT_BROKER_URL: mqtt://mosquitto:1883
+      MQTT_BACKEND_USER: ${MQTT_BACKEND_USER:-backend_service}
+      MQTT_BACKEND_PASS: ${MQTT_BACKEND_PASS:-backend_example_password}
+      DEFAULT_DEVICE_CODE: ${DEFAULT_DEVICE_CODE:-ESP32_SH_01}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
+    depends_on:
+      mosquitto:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - smarthome-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  smarthome-net:
+    driver: bridge
