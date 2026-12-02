@@ -247,3 +247,16 @@
 - **Vấn đề kỹ thuật đã giải quyết:**
   1. Polling 5s (`refreshLatest`) ghi đè `lightOn` và `shadePercent` trong chế độ `Mô phỏng` -> đã bảo toàn đủ 6 trường `device` mô phỏng (`relayState`, `securityArmed`, `lightOn`, `lightBrightness`, `lightMode`, `shadePercent`) khi `keepSimulated === true`.
   2. Trên màn hình hẹp `390px` với 5 Bottom Tabs, cỡ chữ `12px` làm chữ `Điều khiển` bị rút gọn thành `Điều khi...` -> giảm `tabBarLabelStyle.fontSize` xuống `11` và bỏ `paddingHorizontal` trên tab item để hiển thị trọn vẹn.
+
+
+---
+
+### Lab 3 — Phase 4 (Kiểm chứng Toàn trình, Code-Doc Parity v2.3 & Bàn giao)
+
+- **Luồng hiệu quả:** Kết hợp `npm run build` (backend) + `expo install --check` (mobile) + script kiểm tra live API `:3100` (`/health`, `/api-docs/`, `/login`, `/latest`, `/history`, `/rules`, `/access-logs`) + quét E2E 5 tab trên trình duyệt ở cả 2 viewport (`1366x860` và `390x844`) giúp xác nhận toàn trình từ DB đến UI trước khi chốt tài liệu bàn giao.
+- **Tệp & Tài liệu đã đồng bộ:**
+  - `README.md#L11-L13`, `#L60` (link GitHub `mobile/` & `server/`, tóm tắt Lab 3 Phase 0–4)
+  - `docs/00-INDEX.md#L9-L10`, `#L62` (version `v2.3`)
+  - `docs/06-testing-handover.md#L55-L94` (checklist bàn giao & bảng đối chiếu 6 nhóm theo đúng NeoPixel, Servo, MQ2, `HIGH_TEMP`, Smart Scenes, Ngôi nhà 2.5D SVG)
+  - `mobile/app.json#L29-L35` (`extra.eas.projectId`)
+- **Kết quả:** Toàn bộ kiểm thử tự động & trực quan đạt `0` lỗi; sẵn sàng bước deploy Render & đóng gói Báo cáo/Slide/Video.

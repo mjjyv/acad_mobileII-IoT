@@ -8,8 +8,8 @@
 
 | STT | Hạng mục nộp bài (`phieu-cham.md`) | Trọng số | Liên kết công khai (Public URL) | Vị trí trong Repo |
 | :---: | :--- | :---: | :--- | :--- |
-| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | `[Chèn Link GitHub / Google Drive]` | `mobile/` |
-| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub + Render Swagger URL]` | `server/` |
+| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile) | `mobile/` |
+| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server) *(kèm Render Swagger URL sau deploy)* | `server/` |
 | **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | `firmware/` |
 | **4** | **Báo cáo đồ án (Word/PDF)** | *Gồm trong A,B,C* | `[Chèn Link Google Drive / PDF]` | [`docs/`](./docs/00-INDEX.md) |
 | **5** | **Slide thuyết trình** | *Gồm trong A,B,C* | `[Chèn Link Slide thuyết trình]` | `docs/` |
@@ -57,4 +57,4 @@ acad_mobileII-IoT/
 ## Trạng thái Các Phân hệ
 - **Firmware (`firmware/`):** Hoàn tất 100%, đã xác minh chạy ổn định trên Wokwi Public (`https://wokwi.com/projects/482193135723911169`) kết nối EMQX Cloud TLS `:8883`.
 - **Backend & Broker (`server/`):** Hoàn tất code, đã đẩy schema + seed Supabase, pass kiểm thử E2E và tối ưu `server/package.json` cho build production trên Render (`NODE_ENV=production`).
-- **Mobile App (`mobile/`):** Hoàn tất ứng dụng Expo React Native TypeScript (Clean Arch + MVVM, `paho-mqtt` WSS `:8084`, biểu đồ SVG, quản trị PIN/Rules, Push Notification 3 trạng thái & Deep Link), pass `tsc --noEmit`.
+- **Mobile App (`mobile/`):** Hoàn tất **Lab 3 (Phase 0–4)** với 5 tab (`Giám sát`, `Điều khiển`, `Biểu đồ`, `An ninh`, `Cài đặt`) theo Clean Arch + MVVM + Editorial Taste UI: `paho-mqtt` WSS `:8084`, 7 kênh cảm biến + Hover SVG + Random Walk/Wokwi, Đèn NeoPixel + Rèm Servo + 3 Smart Scenes + Ngôi nhà 2.5D SVG, Keypad 3x4/Rules/Nhật ký đánh dấu, Push 3 trạng thái (`eas.projectId`), pass `tsc --noEmit` & `expo install --check`.

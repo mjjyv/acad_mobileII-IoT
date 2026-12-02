@@ -52,8 +52,8 @@ Khớp 100% bảng nộp sản phẩm trong [phieu-cham.md](../references/phieu-
 
 | STT | Sản phẩm nộp (theo `phieu-cham.md`) | Định dạng / Vị trí | Link nộp bài (Bật quyền Public View) | Trọng số |
 | :---: | :--- | :--- | :--- | :---: |
-| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | GitHub Repo (`mobile/`) | `[Chèn Link GitHub / Google Drive]` | **6,0đ (60%)** |
-| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | GitHub Repo (`server/`) + Render Swagger URL | `[Chèn Link GitHub + Swagger URL]` | **2,0đ (20%)** |
+| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | GitHub Repo (`mobile/`) | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile) | **6,0đ (60%)** |
+| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | GitHub Repo (`server/`) + Render Swagger URL | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server) *(bổ sung URL Render sau deploy)* | **2,0đ (20%)** |
 | **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | Wokwi Public Project + GitHub (`firmware/`) | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | **2,0đ (20%)** |
 | **4** | **Báo cáo đồ án (Word/PDF)** | Word/PDF + Thư mục `/docs` | `[Chèn Link Báo cáo Word/PDF]` | *Gồm trong A,B,C* |
 | **5** | **Slide thuyết trình** | PowerPoint/PDF (12–15 slides) | `[Chèn Link Slide thuyết trình]` | *Gồm trong A,B,C* |
@@ -62,35 +62,28 @@ Khớp 100% bảng nộp sản phẩm trong [phieu-cham.md](../references/phieu-
 ### Checklist rà soát trước khi nộp bài
 - [x] Dự án Wokwi (`https://wokwi.com/projects/482193135723911169`) ở chế độ **Public**, mở được ở tab ẩn danh, `sketch.ino` kết nối TLS `:8883` (đã có fix `esp_task_wdt` 30s) và `diagram.json` khớp 100% bảng Pinout Chương 2.
 - [ ] Đã lưu **ảnh chụp Overview, Authentication (3 tài khoản) & Authorization ACL trên EMQX Cloud Console (`yfdc22a2`)**, log kiểm thử `mosquitto_sub`/`mosquitto_pub` TLS (QoS 1, Retain, ACL) và **URL Swagger trên Render** đang hoạt động (kèm ping `GET /health` giữ uptime).
-- [ ] Đã nạp seed data trên **Neon PostgreSQL** (`ESP32_SH_01`, PIN `2580` đã băm) và xác nhận BullMQ chạy ổn định trên **Upstash Redis**.
-- [ ] Ứng dụng React Native kết nối thành công qua `WSS :8084`, cập nhật dữ liệu real-time, điều khiển được Relay/Armed, tự reconnect và validate đầu vào.
-- [ ] Toàn bộ 06 liên kết đều bật quyền *"Bất kỳ ai có liên kết đều xem được"* và không rò rỉ khóa bí mật thật trong Git history.
+- [x] Đã nạp seed data trên **Supabase PostgreSQL** (`ESP32_SH_01`, PIN `2580` đã băm) và xác nhận BullMQ chạy ổn định trên **Upstash Redis**.
+- [x] Ứng dụng React Native (`5` tab, `eas.projectId` đã cấu hình trong `mobile/app.json`) kết nối thành công qua `WSS :8084`, cập nhật dữ liệu real-time, điều khiển đầy đủ 6 nhóm chức năng, tự reconnect và validate đầu vào.
+- [ ] Đã xuất **Báo cáo Word/PDF**, **Slide thuyết trình**, **Video demo** và bật quyền *"Bất kỳ ai có liên kết đều xem được"* cho toàn bộ 06 liên kết (đã kiểm tra không rò rỉ khóa bí mật trong Git).
 
 ---
 
 ## 6.4. Kiểm chứng Thực tế trên Web (`http://localhost:8081/`) & Hướng dẫn Sử dụng 6 Nhóm Chức năng
 
-Đợt kiểm thử trực tiếp trên trình duyệt tại `http://localhost:8081/` (kết nối Backend `:3100` + EMQX Cloud `WSS :8084` + Wokwi `ESP32_SH_01`) ghi nhận:
-- **Trạng thái kết nối thực tế:** Banner kép hiển thị `EMQX Broker WSS: CONNECTED` (xanh) và `Thiết bị ESP32_SH_01: ONLINE (LWT)` (xanh); Console Web không còn lỗi `ExpoNotifications`.
-- **Các luồng đã test PASS trực tiếp:** Đăng nhập JWT + Preset `Local (:3100)` / `Render Cloud`, Mô hình Ngôi nhà 2.5D Isometric SVG đồng bộ số liệu (`28.5 °C`, `65.0 %`, `58 µg/m³`, `Đất 54%`, `121 cm`, `UPS 3.90 V`), Smart Scenes `Về nhà` (`HOME`) ↔ `Ra ngoài` (`AWAY`), Biểu đồ SVG 5 chỉ số, Rule Builder (`+ Thêm Rule`), bộ lọc Nhật ký, màn `Chi tiết Cảnh báo` (`AlertDetail`) và nút `Gửi thử Notification Cảnh báo` trên Web.
+Đợt kiểm thử trực tiếp trên trình duyệt tại `http://localhost:8081/` (kết nối Backend `:3100` + EMQX Cloud `WSS :8084` + Wokwi `ESP32_SH_01` + `0` lỗi console ở `1366x860` và `390x844`) ghi nhận:
+- **Trạng thái kết nối & xác thực thực tế:** `GET /health` (`200`, `mqttConnected: true`), `GET /api-docs/` (`200`), đăng nhập JWT thành công, Banner kép hiển thị `EMQX Broker WSS: Đã kết nối` và `Thiết bị ESP32_SH_01: Online (LWT)`.
+- **Các luồng đã test PASS trực tiếp trên 5 tab:** 7 chỉ số cảm biến + Hover SVG + Random Walk/Wokwi (`Giám sát`); Mô hình Ngôi nhà 2.5D SVG + Đèn NeoPixel + Rèm Servo + 3 Smart Scenes (`Điều khiển`); Biểu đồ SVG 7 kênh (`Biểu đồ`); Bố cục `6/4` + Cửa/Relay/Báo động xâm nhập + Keypad PIN validation (`TC-08`) + Sửa/Tạo/Bật/Tắt Luật + Nhật ký đánh dấu kiểm tra (`An ninh`); Cấu hình inline + `Push nền điện thoại` + Modal `Sự kiện` trên thanh điều hướng (`Cài đặt` & `AlertDetail`).
 
 ### Bảng Đối chiếu Minh chứng & Hướng dẫn Sử dụng 6 Nhóm Chức năng
 
-| Nhóm | Chức năng theo `acad_mobileII-final-project-functions.md` | Tồn tại? | Minh chứng & Vị trí | Cách sử dụng trên Hệ thống |
+| Nhóm | Chức năng theo phạm vi đồ án | Trạng thái | Minh chứng & Vị trí | Cách sử dụng trên Hệ thống |
 | :--- | :--- | :---: | :--- | :--- |
-| **1. Smart Lighting** | Bật/tắt cụm đèn | **Có (1 tải Relay)** | `DashboardScreen.tsx`, `SmartHomeVisualCard.tsx`, `diagram.json` (`relay` + `led_load`) | Mở tab **Giám sát** $\rightarrow$ chạm nút `Đèn/Relay` dưới ngôi nhà 2.5D hoặc gạt switch **Relay Tải** (cửa sổ ngôi nhà sáng vàng, LED xanh trên Wokwi bật). |
-| **1. Smart Lighting** | Tăng/giảm độ sáng (Dimming), đổi nhiệt độ màu, HCL, Giọng nói | **Không (Chủ đích loại)** | — | Không triển khai để tránh phình độ phức tạp ngoài trọng tâm phiếu chấm (`60/20/20`). |
-| **2. Smart Security** | Khóa cửa bằng mã số, cấp mã từ xa | **Có (PIN 4 số)** | `SecurityScreen.tsx` (`Đổi mã PIN`), `sketch.ino` (Keypad 3x4), `mqtt.service.ts` | **Tại cửa Wokwi:** bấm 4 số (mặc định `2580`) + `#` (sai 3 lần khóa `30s` + Push). **Từ xa:** tab **An ninh** $\rightarrow$ nhập 4 số $\rightarrow$ **Đổi PIN**. |
-| **2. Smart Security** | Cảm biến cửa, chuyển động/tiếp cận, bật/tắt Armed, nhật ký & cảnh báo | **Có** | `SmartHomeVisualCard.tsx`, `DashboardScreen.tsx`, `SecurityScreen.tsx`, `AlertDetailScreen.tsx` | Tab **Giám sát** gạt **Chế độ An ninh (Armed)**; xem 2 cửa (`Door 1`, `Door 2`) & radar `HC-SR04`; tab **An ninh** lọc nhật ký và chạm 1 dòng để mở **Chi tiết Cảnh báo**. |
-| **2. Smart Security** | Camera AI, vân tay/khuôn mặt/thẻ từ, mật khẩu khách tạm thời | **Không** | — | Wokwi không có camera stream/sinh trắc học thật; DB `Device` hiện lưu 1 `keypadPinHash`. |
-| **3. Climate Control** | Giám sát nhiệt độ, độ ẩm, PM2.5, độ ẩm đất & biểu đồ lịch sử | **Có** | `DashboardScreen.tsx`, `SensorChartScreen.tsx`, `device.routes.ts` | Tab **Giám sát** xem 6 card chỉ số; tab **Biểu đồ** chọn chip `Nhiệt độ` / `Độ ẩm` / `PM2.5` / `Độ ẩm đất` / `UPS` xem đường SVG + Min/Avg/Max. |
-| **3. Climate Control** | Tự động bật/tắt theo ngưỡng & điều khiển tải gia dụng | **Có** | `SecurityScreen.tsx` (Rules), `rule-engine.service.ts`, `sketch.ino` (`< 30% / >= 45%`) | Tab **An ninh** $\rightarrow$ mục **Luật Tự động hóa** sửa ngưỡng + **Lưu ngưỡng**, gạt công tắc bật/tắt rule, hoặc bấm **`+ Thêm Rule`** để tạo luật mới. |
-| **3. Climate Control** | Điều khiển điều hòa/TV qua hồng ngoại (IR) & đo kWh | **Không** | — | Chỉ mô phỏng đóng/ngắt tải chung qua Module Relay 1 kênh. |
-| **4. Shades & Gates** | Mở khóa chốt cửa/cổng tạm thời | **Có (Chốt Relay 5s)** | `sketch.ino` (`UNLOCK_RELAY_MS = 5000`) | Nhập đúng PIN 4 số + `#` trên Keypad Wokwi $\rightarrow$ Relay mở chốt `5s` rồi tự khóa lại. |
-| **4. Shades & Gates** | Kéo rèm % (Servo), lịch giờ cố định, cảm biến mưa | **Không** | — | Không gắn thêm Servo/cảm biến mưa để tránh xung đột/chật GPIO ESP32. |
-| **5. Safety Sensors** | Cảnh báo ô nhiễm PM2.5 & mất điện nguồn dự phòng UPS (`< 3.3V`) | **Có** | `DashboardScreen.tsx`, `SmartHomeVisualCard.tsx`, `AlertDetailScreen.tsx`, `seed.ts` | Vặn biến trở `pot_pm25` (`> 150`) hoặc `pot_ups` (`< 3.3V`) trên Wokwi $\rightarrow$ thẻ trên ngôi nhà 2.5D & Dashboard chuyển đỏ; bấm vào banner cảnh báo để tắt nhanh Relay. |
-| **5. Safety Sensors** | Cảm biến khói/gas `MQ2` riêng, cảm biến rò nước, van khóa nước | **Không** | — | Hiện dùng `pot_pm25` + `pot_ups` + `pot_soil` đại diện chỉ số môi trường. |
-| **6. Smart Scenes** | Kích hoạt đa thiết bị 1 chạm (*Về nhà*, *Ra ngoài*, *Ban đêm*) | **Có** | `SmartScenesCard.tsx`, `device.routes.ts` (`POST /scenes/:sceneId`) | Tại tab **Giám sát** $\rightarrow$ khối **Kịch bản Sống 1 chạm**, bấm **🏠 Về nhà** (Bật đèn + Tắt bảo vệ), **🚪 Ra ngoài** (Tắt tải + Bật bảo vệ), hoặc **🌙 Ban đêm** (Tắt đèn + Bật bảo vệ). |
+| **1. Smart Lighting** | Bật/tắt cụm đèn, Dimming `0–100%`, 3 màu `WARM` / `NEUTRAL` / `COOL` | **Có (`GPIO 2`)** | `SmartLightingCard.tsx`, `SmartHome25DView.tsx`, `sketch.ino` (`neoPixel`) | Mở tab **Điều khiển** $\rightarrow$ bật công tắc **Đèn thông minh NeoPixel**, chọn mức sáng `25–100%` (`−10%`/`+10%`) và màu `Vàng ấm` / `Trung tính` / `Trắng lạnh`. *(Chủ đích không làm HCL/Giọng nói để giữ trọng tâm 60/20/20).* |
+| **2. Smart Security** | Khóa cửa PIN 3x4 (`2580`), 2 cảm biến cửa, Radar `HC-SR04`, `Armed/Relay`, Nhật ký đánh dấu & Push 3 trạng thái | **Có** | `DoorSecurityCard.tsx`, `KeypadPinSection.tsx`, `AccessLogsSection.tsx`, `AlertDetailScreen.tsx`, `sketch.ino` | **Wokwi:** nhập 4 số + `#` (sai 3 lần khóa `30s` + Push) hoặc gạt mở `sw_door1`/`sw_door2` khi `Armed`. **App:** tab **Giám sát** / **An ninh** gạt `Armed`, đổi PIN, đánh dấu kiểm tra log hoặc mở **Chi tiết cảnh báo**. *(Không làm Camera AI/Vân tay do giới hạn Wokwi).* |
+| **3. Climate Control** | Giám sát Nhiệt độ, Độ ẩm, PM2.5, Độ ẩm đất, Biểu đồ 7 kênh & Luật tự động hóa | **Có** | `DashboardScreen.tsx`, `SensorChartScreen.tsx`, `AutomationRulesSection.tsx`, `rule-engine.service.ts` | Tab **Giám sát** xem thẻ + Hover SVG; tab **Biểu đồ** xem 7 chỉ số; tab **An ninh** tạo/sửa/bật luật tự động hoặc xem cơ chế tưới tự động ESP32 (`< 30% / >= 45%`). *(Không làm IR điều hòa/kWh).* |
+| **4. Shades & Gates** | Kéo Rèm / Cổng Servo `0–100%` (`0°–180°`) + mở chốt Relay `5s` | **Có (`GPIO 15` & `23`)** | `SmartShadeCard.tsx`, `SmartHome25DView.tsx`, `sketch.ino` (`shadeServo`, `UNLOCK_RELAY_MS`) | Tab **Điều khiển** $\rightarrow$ card **Rèm & Cổng Servo** chọn mức `0%..100%` (hoặc chạm pill trên ngôi nhà 2.5D); nhập đúng PIN trên Wokwi mở chốt Relay `5s`. |
+| **5. Safety Sensors** | Cảnh báo Gas / Khói `MQ2 (> 600 ppm)`, Bụi `PM2.5 (> 150)`, Sụt áp `UPS (< 3.3V)`, Nhiệt độ cao `HIGH_TEMP (> 38 °C)` | **Có** | `SafetyAlertBanner.tsx`, `sketch.ino`, `rule-engine.service.ts`, `pushNotificationService.ts` | Kéo biến trở `Gas MQ2`, `PM2.5`, `UPS` hoặc `DHT22 > 38 °C` trên Wokwi (hoặc bấm `Gây đột biến ngay` ở chế độ Mô phỏng) $\rightarrow$ ghi Nhật ký + Sự kiện gần nhất + Toast/Push. |
+| **6. Smart Scenes & 2.5D** | Kích hoạt đa thiết bị 1 chạm (`HOME`, `AWAY`, `NIGHT`) & Ngôi nhà 2.5D SVG | **Có** | `SmartScenesBar.tsx`, `SmartHome25DView.tsx`, `device.routes.ts` (`POST /scenes/:sceneId`) | Tab **Điều khiển** $\rightarrow$ chạm **Về nhà (HOME)**, **Ra ngoài (AWAY)** hoặc **Ban đêm (NIGHT)** để điều phối đồng bộ Relay, Armed, Đèn NeoPixel và Rèm Servo, quan sát trực tiếp trên Ngôi nhà 2.5D SVG. |
 
 ---
 

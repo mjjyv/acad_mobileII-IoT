@@ -6,8 +6,8 @@
 
 | STT | Hạng mục nộp bài (`phieu-cham.md`) | Trọng số | Liên kết công khai (Public URL) | Tài liệu liên quan |
 | :---: | :--- | :---: | :--- | :--- |
-| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | `[Chèn Link GitHub mobile/]` | [Chương 5](./05-uml-react-native-arch.md), [Chương 4](./04-push-notification.md) |
-| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub server/ + Render Swagger URL]` | [Chương 3](./03-broker-backend-api.md) |
+| **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/mobile) | [Chương 5](./05-uml-react-native-arch.md), [Chương 4](./04-push-notification.md) |
+| **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | [https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server](https://github.com/mjjyv/acad_mobileII-IoT/tree/main/server) *(kèm Render Swagger URL)* | [Chương 3](./03-broker-backend-api.md) |
 | **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | [Chương 2](./02-hardware-wokwi.md) |
 | **4** | **Báo cáo đồ án (Word/PDF)** | *Gồm trong A,B,C* | `[Chèn Link Báo cáo PDF/Word]` | Toàn bộ `/docs` |
 | **5** | **Slide thuyết trình** | *Gồm trong A,B,C* | `[Chèn Link Slide]` | [Chương 6](./06-testing-handover.md) |
@@ -59,6 +59,7 @@ Bảng dưới đây đảm bảo mọi tiêu chí đánh giá trên phiếu ch�
 | `v2.0` | 2026-12-01 | Đồng bộ theo `phieu-cham.md`, `plan.md` và `WOKWI...SPEC.md`: chuyển sang **React Native (TypeScript)** + **Hybrid MQTT/REST**, chuẩn hóa `diagram.json` Wokwi và bộ 06 tài nguyên bàn giao. |
 | `v2.1` | 2026-12-01 | Chuyển đổi hạ tầng sang **Hướng 1 (Cloud Miễn phí Toàn phần)** và thiết lập hệ thống Agent OS (`AGENTS.md`, `.agents/`, `GUIDE.v2.md`). |
 | `v2.2` | 2026-12-02 | Chốt Broker sang **EMQX Cloud Serverless v5** (`yfdc22a2.ala.asia-southeast1.emqxsl.com`, `MQTTS :8883` / `WSS :8084`) do HiveMQ Cloud ngừng cấp gói Serverless Free; khắc phục lỗi `task_wdt` khi bắt tay TLS trên Wokwi (`esp_task_wdt` 30s + `setHandshakeTimeout`). |
+| `v2.3` | 2026-12-03 | Hoàn tất **Lab 3 (Phase 0–4)**: bổ sung tab `Điều khiển` (Đèn NeoPixel, Rèm Servo, 3 Smart Scenes, Ngôi nhà 2.5D SVG), cảnh báo `HIGH_TEMP (> 38 °C)`, đánh dấu kiểm tra Nhật ký, nút Navbar `Sự kiện`, ưu tiên Expo Push (`eas.projectId`) và đồng bộ toàn diện Code-Doc Parity. |
 
 ---
 

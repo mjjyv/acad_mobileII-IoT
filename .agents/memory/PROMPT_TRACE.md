@@ -368,3 +368,19 @@
 4. **Ràng buộc bất biến:** Khớp 100% payload backend `/devices/:code/control`, `/devices/:code/scenes/:sceneId` và 2 topic `cmd/light`, `cmd/shade`; giữ `editorial-taste-ui` và `0` lỗi console trên Web & Mobile.
 5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đạt `0` lỗi; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass toàn bộ tương tác Đèn/Rèm/Scenes/2.5D SVG/5 Bottom Tabs (không bị cắt chữ `Điều khiển`, không bị polling đè sau 7s) với `0` lỗi console.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ, đồng bộ tài liệu và push lên `origin/main`.
+
+
+---
+
+## [TRACE-30] 2026-12-03 — Triển khai Toàn diện Lab 3 — Phase 4 (Kiểm chứng Toàn trình, Code-Doc Parity v2.3 & Chuẩn bị Bàn giao)
+
+1. **Mục tiêu gốc:** Thực thi Lab 3 — Phase 4 để rà soát kiểm thử tích hợp cuối cùng trên cả `server/` lẫn `mobile/`, đóng gói `mobile/app.json` (đã có `eas.projectId`), và đồng bộ toàn diện tài liệu bàn giao (`README.md`, `docs/00-INDEX.md`, `docs/06-testing-handover.md`, `.agents/memory/`).
+2. **Đặc tả chuẩn hóa:**
+   - **Kiểm tra Build & Dependency:** `(cd server && npm run typecheck && npm run build)` (`prisma generate && tsc`), `(cd mobile && npx tsc --noEmit && npx expo install --check)` (`Dependencies are up to date`).
+   - **Smoke Test REST API (`http://localhost:3100`):** Xác nhận `/health` (`200`, `mqttConnected: true`), `/api-docs/` (`200`), `/auth/login` (`200`), `/latest`, `/history`, `/rules`, `/access-logs` đều `200`.
+   - **Web E2E Sweep 5 Tab (`http://localhost:8081/`):** Quét trực tiếp `Giám sát`, `Điều khiển`, `Biểu đồ`, `An ninh` (kèm validation PIN `12` theo `TC-08` & điều hướng `AlertDetail`), `Cài đặt` và modal `Sự kiện` trên `1366x860` & `390x844` với `0` lỗi console.
+   - **Code-Doc Parity v2.3:** Cập nhật liên kết GitHub/Wokwi, bảng đối chiếu 6 nhóm chức năng và checklist bàn giao trong `README.md`, `docs/00-INDEX.md`, `docs/06-testing-handover.md`, và `PROJECT_CORE.md`.
+3. **Phân hệ chịu tác động:** `mobile/app.json`, `README.md`, `docs/00-INDEX.md`, `docs/06-testing-handover.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Không lộ secret/mật khẩu thật vào Git; không sửa đè tệp lịch sử gốc trong `references/`; giữ nguyên tệp untracked nội bộ của người dùng.
+5. **Tiêu chí nghiệm thu:** Build & typecheck pass `0` lỗi; E2E 5 tab + API smoke test pass; Secret check sạch; push `origin/main` thành công.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ Phase 4; liệt kê rõ các thao tác bàn giao cuối cùng cho người dùng (deploy Render, sync `sketch.ino` lên Wokwi, test Push nền iPhone Expo Go, hoàn thiện Báo cáo/Slide/Video).

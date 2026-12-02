@@ -25,6 +25,12 @@
         }
       ],
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5b62a907-cb8f-4d13-9e3d-808b0df594f8"
+      }
+    },
+    "owner": "virexpo"
   }
 }
