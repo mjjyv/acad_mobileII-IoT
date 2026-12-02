@@ -11,6 +11,7 @@ import {
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import {
+  navigateToAlertDetail,
   navigateToCharts,
   navigateToSecurity,
   navigateToSettings,
@@ -27,6 +28,7 @@ import {
 } from '../../domain/entities';
 import { formatRuleSummary } from '../../domain/ruleMeta';
 import { ConnectionBanner } from '../components/ConnectionBanner';
+import { DoorSecurityCard } from '../components/DoorSecurityCard';
 import { SafetyAlertBanner } from '../components/SafetyAlertBanner';
 import { SensorCard } from '../components/SensorCard';
 import { SimulationControlBar } from '../components/SimulationControlBar';
@@ -49,6 +51,8 @@ export function DashboardScreen() {
     activeSpike,
     recentAlerts,
     rules,
+    relayPending,
+    armedPending,
     isFetchingLatest,
     apiError,
     initRealtime,
@@ -57,6 +61,8 @@ export function DashboardScreen() {
     setDataSourceMode,
     setAutoSpikesEnabled,
     triggerManualSpike,
+    toggleRelay,
+    toggleSecurityArmed,
   } = useDashboardStore();
 
   const [hoveredZone, setHoveredZone] = useState<'climate' | 'safety' | null>(null);
@@ -150,13 +156,25 @@ export function DashboardScreen() {
       />
 
       {latestAlert ? (
-        <View style={styles.liveAlertStrip}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.liveAlertStrip}
+          onPress={() =>
+            navigateToAlertDetail({
+              alertType: latestAlert.alertType,
+              severity: latestAlert.severity,
+              message: latestAlert.message,
+              createdAt: latestAlert.createdAt,
+              deviceCode: device.deviceCode,
+            })
+          }
+        >
           <Text style={styles.liveAlertTitle}>
             Sự kiện gần nhất ({latestAlert.alertType} ·{' '}
-            {new Date(latestAlert.createdAt).toLocaleTimeString()})
+            {new Date(latestAlert.createdAt).toLocaleTimeString()}) · Chạm để xem chi tiết ›
           </Text>
           <Text style={styles.liveAlertBody}>{latestAlert.message}</Text>
-        </View>
+        </TouchableOpacity>
       ) : null}
 
       {!telemetry ? (
@@ -258,14 +276,15 @@ export function DashboardScreen() {
               <View style={styles.climateFooter}>
                 <Text style={styles.climateFooterTitle}>Trạng thái hoàn thiện Lab 3</Text>
                 <Text style={styles.climateFooterBody}>
-                  Phase 1 đã hoàn tất Nhóm 3 & Nhóm 5 (7 chỉ số real-time, Random Walk & đột biến
-                  ngẫu nhiên, sơ đồ xem trước khi hover, biểu đồ SVG và trình quản trị Luật).
+                  Đã hoàn tất Phase 1 (Nhóm 3 & 5, Random Walk & Hover SVG) và Phase 2 (Nhóm 2:
+                  Kiểm soát 2 cửa, Armed/Relay QoS 1, Đổi PIN Keypad 3x4, Nhật ký & Push 3 trạng
+                  thái).
                 </Text>
               </View>
             </View>
           </View>
 
-          {/* Cột Phải 40% (4/10): Nhóm 5 (An toàn) + Luật tự động */}
+          {/* Cột Phải 40% (4/10): Nhóm 5 (An toàn) + An ninh Cửa + Luật tự động */}
           <View
             style={[
               styles.colRight,
@@ -353,6 +372,19 @@ export function DashboardScreen() {
                   onPressChart={() => navigateToCharts('distanceCm')}
                 />
               </View>
+            </View>
+
+            <View style={styles.securityWrap}>
+              <DoorSecurityCard
+                door1Open={telemetry.door1Open}
+                door2Open={telemetry.door2Open}
+                securityArmed={device.securityArmed}
+                relayState={device.relayState}
+                armedPending={armedPending}
+                relayPending={relayPending}
+                onToggleArmed={(val) => void toggleSecurityArmed(val)}
+                onToggleRelay={(val) => void toggleRelay(val)}
+              />
             </View>
 
             {/* Vùng Luật tự động hóa: Nền đá trung tính tách biệt */}
@@ -540,6 +572,10 @@ const styles = StyleSheet.create({
     borderColor: colors.zoneRulesBorder,
     borderRadius: radius.lg,
     padding: spacing.lg,
+    position: 'relative',
+    zIndex: 1,
+  },
+  securityWrap: {
     position: 'relative',
     zIndex: 1,
   },

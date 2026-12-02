@@ -256,3 +256,17 @@
 1. **Mục tiêu gốc:** Xử lý lỗi xung đột `npm ERESOLVE` ghi trong `references/LOG/expo-01.txt` khi nâng cấp `mobile/` từ Expo SDK 52 lên SDK 54 để tương thích với Expo Go mới nhất trên iOS/Android qua `npx expo start --tunnel`.
 2. **Nguyên nhân & Giải pháp:** `npx expo install --fix` đã nâng các `dependencies` sang `react@19.1.0` & `react-native@0.81.5`, nhưng `devDependencies` trong `mobile/package.json` vẫn giữ `@types/react@~18.3.12`, gây xung đột peer dependency với `react-native@0.81.5` (`peerOptional @types/react@"^19.1.0"`). Đã cập nhật `"@types/react": "~19.1.10"`, chạy `npm install`, `npx expo install --check`, `npx expo config --type public` và `npx tsc --noEmit`.
 3. **Nghiệm thu:** `Dependencies are up to date`, `expo-config OK`, `tsc OK` (exit `0`).
+
+---
+
+## [TRACE-23] 2026-12-02 — Lập kế hoạch & Triển khai Toàn diện Lab 3 — Phase 2 (Nhóm 2: An ninh & Push Notification)
+
+1. **Mục tiêu gốc:** Lên kế hoạch và triển khai toàn diện Lab 3 — Phase 2 (Nhóm 2: Kiểm soát 2 cửa, Keypad 3x4 đổi PIN từ xa, Nhật ký ra vào, Push Notification 3 trạng thái & Deep Link `AlertDetailScreen`).
+2. **Đặc tả chuẩn hóa:**
+   - **Data & Store:** Bổ sung `controlDevice`, `getAccessLogs`, `updatePin` vào `deviceRepository.ts`; quản lý `relayPending`, `armedPending`, `accessLogs`, `toggleRelay`, `toggleSecurityArmed`, `fetchAccessLogs`, `updateKeypadPin` trong `useDashboardStore.ts`; quản lý `pushToken` & tự hủy token khi `logout()` trong `useAuthStore.ts`.
+   - **Push Notification 3 trạng thái (`pushNotificationService.ts`):** Dùng `expo-notifications` SDK 54 (`shouldShowBanner` + `shouldShowList` + `shouldPlaySound` + `shouldSetBadge`), kênh Android `smarthome_critical_alerts`, đăng ký `/notifications/token`, 3 listeners Foreground/Background/Terminated điều hướng `navigateToAlertDetail()`, nút test nhanh ở `SettingsScreen.tsx` và guard `Platform.OS === 'web'`.
+   - **UI Editorial (`DoorSecurityCard`, `KeypadPinSection`, `AccessLogsSection`, `AlertDetailScreen`, `SecurityScreen`):** Chèn `DoorSecurityCard` vào cột `4/10` của `DashboardScreen` và `SecurityScreen`; thêm `KeypadPinSection` (`pinSchema` + inline banner), `AccessLogsSection` (lọc `ALL | SECURITY | CONTROL`), màn hình `AlertDetailScreen` phản ứng nhanh tắt Relay/Armed, đổi tên tab thứ 3 thành `An ninh` (`ShieldTabIcon`).
+3. **Phân hệ chịu tác động:** `mobile/src/`, `docs/05-uml-react-native-arch.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Giữ nguyên mã PIN seed mặc định `2580`, không dùng `Alert.alert` cho luồng phản hồi chính, bảo đảm `expo-notifications` SDK 54 tương thích Web/Android/iOS, giữ nguyên layout `90%` chia `6/4` và hover z-index ở Phase 1.
+5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` đạt `0` lỗi; test trực tiếp `http://localhost:8081/` xác nhận `POST /control` (`200`), đổi PIN (`PUT /pin` `200`, báo lỗi inline với `12`, thành công với `2580`), lọc nhật ký, mở `AlertDetail` từ cả Nhật ký lẫn nút test Push trong `Cài đặt`, `0` lỗi console ở `1366x860` và `390x844`.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ không phát sinh rollback; đồng bộ tài liệu và push lên `origin/main`.

@@ -140,33 +140,33 @@ mobile/
     ├── core/
     │   ├── config/                  # EMQX WSS URL (wss://...:8084/mqtt), Render REST Base URL, Topic builder
     │   ├── network/                 # Axios Client (JWT Interceptor) & MqttService (Auto-reconnect + Status)
-    │   ├── services/                # PushNotificationService (FCM + Notifee Channels + Deep Link)
+    │   ├── services/                # pushNotificationService.ts (Expo Notifications SDK 54: 3 trạng thái, Token lifecycle & Web guard)
     │   ├── utils/                   # Zod validators (PIN 4 số, ngưỡng Rule, Broker Host/Port)
     │   └── theme/                   # Design tokens, Colors, Typography nhất quán
     │
     ├── features/
-    │   ├── auth/                    # Đăng nhập JWT & Cấu hình thông số Broker
+    │   ├── auth/                    # Đăng nhập JWT, cấu hình Broker & hủy FCM Token khi logout
     │   ├── dashboard/               # Giám sát cảm biến Real-time, Biểu đồ lịch sử & Điều khiển Relay/Armed
-    │   │   ├── data/                # DeviceApiDataSource, TelemetryDto, DeviceRepositoryImpl
+    │   │   ├── data/                # deviceRepository.ts (latest, history, rules CRUD, control, access-logs, pin)
     │   │   ├── domain/              # Entities, Rule metadata, sensorSimulator.ts (Random Walk + Random Spikes)
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardStore.ts (MQTT live + liveHistory 30 nhịp + Simulation AUTO/LIVE/SIM + Rules CRUD)
+    │   │       ├── viewmodels/      # useDashboardStore.ts (MQTT live + Simulation + Control QoS 1 + Logs + Rules)
     │   │       ├── screens/         # DashboardScreen.tsx (width 90%, chia 6/4 phân nền vùng), SensorChartScreen.tsx (7 kênh SVG + luồng trực tiếp/PostgreSQL)
-    │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx *(Phase 3 bổ sung SmartHomeVisualCard, SmartScenesCard, Lighting/Shade)*
+    │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx, DoorSecurityCard.tsx *(Phase 3 bổ sung Lighting, Shade, SmartScenes, SmartHomeVisualCard)*
     │   │
     │   └── security/                # Luật tự động hóa (Phase 1), Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo (Phase 2)
     │       ├── data/
     │       ├── domain/
     │       └── presentation/
-    │           ├── components/      # AutomationRulesSection.tsx (Rule Builder + CRUD inline confirm)
-    │           └── screens/         # SecurityScreen.tsx, SettingsScreen.tsx *(Phase 2 bổ sung AlertDetailScreen.tsx)*
+    │           ├── components/      # KeypadPinSection.tsx, AccessLogsSection.tsx, AutomationRulesSection.tsx
+    │           └── screens/         # SecurityScreen.tsx, AlertDetailScreen.tsx, SettingsScreen.tsx
     │
-    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + Stack + navigationRef)
+    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + Stack AlertDetail + Push Listeners + navigationRef)
 ```
 
 ### Quy chuẩn Thực thi Bắt buộc trên React Native
 
-1. **Giao diện & UX (`1,0đ`):** Tuân thủ chuẩn **Editorial Taste UI** (`.agents/skills/editorial-taste-ui/SKILL.md`: nền `#FAF9F6`/`#FFFFFF`, viền hairline `1px` `#E6E4DD`, chữ `#191919`, xanh `#1A8917`, cam `#FF6719`). Banner trạng thái kép ở đầu Dashboard (`EMQX Broker WSS` + `ESP32 LWT`), `SafetyAlertBanner`, lưới thẻ `SensorCard` 7 chỉ số đổi màu theo ngưỡng (`Gas > 600 ppm`, `PM2.5 > 150 µg/m³`, `UPS < 3.30 V`, `Đất < 30 %`, `Nhiệt độ > 38 °C`, `HC-SR04 < 50 cm`); `SensorChartScreen` SVG 6 kênh; **Automation Rules + Rule Builder** trên tab `Luật tự động`; Phase 2 & 3 bổ sung Kiểm soát Cửa/Keypad/Push và Smart Lighting/Servo/Smart Scenes/Ngôi nhà 2.5D.
+1. **Giao diện & UX (`1,0đ`):** Tuân thủ chuẩn **Editorial Taste UI** (`.agents/skills/editorial-taste-ui/SKILL.md`: nền `#FAF9F6`/`#FFFFFF`, viền hairline `1px` `#E6E4DD`, chữ `#191919`, xanh `#1A8917`, cam `#FF6719`). Banner trạng thái kép ở đầu Dashboard (`EMQX Broker WSS` + `ESP32 LWT`), `SafetyAlertBanner`, lưới thẻ `SensorCard` 7 chỉ số đổi màu theo ngưỡng (`Gas > 600 ppm`, `PM2.5 > 150 µg/m³`, `UPS < 3.30 V`, `Đất < 30 %`, `Nhiệt độ > 38 °C`, `HC-SR04 < 50 cm`); `DoorSecurityCard` giám sát 2 cửa + công tắc `Armed/Relay` `QoS 1`; `SensorChartScreen` SVG 7 kênh; **Đổi PIN 4 số**, **Nhật ký ra vào (3 bộ lọc)** & **Automation Rules** trên tab `An ninh`; Phase 3 sẽ bổ sung Smart Lighting, Servo, Smart Scenes và Ngôi nhà 2.5D.
 2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **EMQX Cloud Serverless** qua giao thức **`wss://yfdc22a2.ala.asia-southeast1.emqxsl.com:8084/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
 3. **Hiển thị & Điều khiển ESP32 (`1,5đ`):** Publish lệnh JSON vào `.../cmd/relay` và `.../cmd/security` với `QoS 1`, hiển thị trạng thái chờ đồng bộ cho tới khi nhận xác nhận từ `.../state/relay` hoặc `.../state/security`.
 4. **Xử lý lỗi & Độ ổn định (`0,5đ`):**

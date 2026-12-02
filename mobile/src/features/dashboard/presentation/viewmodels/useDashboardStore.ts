@@ -1,8 +1,10 @@
 import { create } from 'zustand';
+import { buildDeviceTopics } from '@/core/config/env';
 import { extractApiErrorMessage } from '@/core/network/apiClient';
 import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttService';
 import { deviceRepository } from '../../data/deviceRepository';
 import type {
+  AccessLogItem,
   AutomationRule,
   ChartMetricKey,
   CreateRulePayload,
@@ -58,6 +60,11 @@ interface DashboardStore {
   rules: AutomationRule[];
   rulesLoading: boolean;
   rulesError: string | null;
+  relayPending: boolean;
+  armedPending: boolean;
+  accessLogs: AccessLogItem[];
+  logsLoading: boolean;
+  logsError: string | null;
   initRealtime: (params: {
     wsUrl: string;
     username: string;
@@ -77,6 +84,10 @@ interface DashboardStore {
     payload: UpdateRulePayload
   ) => Promise<AutomationRule>;
   removeRule: (deviceCode: string, ruleId: string) => Promise<void>;
+  toggleRelay: (nextState: boolean) => Promise<void>;
+  toggleSecurityArmed: (nextArmed: boolean) => Promise<void>;
+  fetchAccessLogs: (deviceCode: string, limit?: number) => Promise<void>;
+  updateKeypadPin: (deviceCode: string, pinCode: string) => Promise<void>;
   pushLiveAlert: (alert: SecurityAlert) => void;
 }
 
@@ -108,6 +119,11 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   rules: [],
   rulesLoading: false,
   rulesError: null,
+  relayPending: false,
+  armedPending: false,
+  accessLogs: [],
+  logsLoading: false,
+  logsError: null,
 
   initRealtime: async ({ wsUrl, username, password, deviceCode }) => {
     set((s) => ({
@@ -167,10 +183,16 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         });
       },
       onRelayState: (relayState) => {
-        set((s) => ({ device: { ...s.device, relayState } }));
+        set((s) => ({
+          relayPending: false,
+          device: { ...s.device, relayState },
+        }));
       },
       onSecurityState: (securityArmed) => {
-        set((s) => ({ device: { ...s.device, securityArmed } }));
+        set((s) => ({
+          armedPending: false,
+          device: { ...s.device, securityArmed },
+        }));
       },
       onLightState: (light) => {
         set((s) => ({
@@ -412,6 +434,73 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     set((s) => ({
       rules: s.rules.filter((r) => r.id !== ruleId),
     }));
+  },
+
+  toggleRelay: async (nextState) => {
+    const deviceCode = get().device.deviceCode;
+    const topics = buildDeviceTopics(deviceCode);
+    set({ relayPending: true, apiError: null });
+    mqttService.publishCommand(
+      topics.cmdRelay,
+      { relayState: nextState, manualOverride: true },
+      1
+    );
+    try {
+      const res = await deviceRepository.controlDevice(deviceCode, {
+        relayState: nextState,
+        manualOverride: true,
+      });
+      set((s) => ({
+        device: { ...s.device, relayState: res.updatedState.relayState },
+      }));
+      void get().fetchAccessLogs(deviceCode);
+    } catch (err) {
+      set({ apiError: extractApiErrorMessage(err) });
+    } finally {
+      set({ relayPending: false });
+    }
+  },
+
+  toggleSecurityArmed: async (nextArmed) => {
+    const deviceCode = get().device.deviceCode;
+    const topics = buildDeviceTopics(deviceCode);
+    set({ armedPending: true, apiError: null });
+    mqttService.publishCommand(
+      topics.cmdSecurity,
+      { securityArmed: nextArmed },
+      1
+    );
+    try {
+      const res = await deviceRepository.controlDevice(deviceCode, {
+        securityArmed: nextArmed,
+      });
+      set((s) => ({
+        device: { ...s.device, securityArmed: res.updatedState.securityArmed },
+      }));
+      void get().fetchAccessLogs(deviceCode);
+    } catch (err) {
+      set({ apiError: extractApiErrorMessage(err) });
+    } finally {
+      set({ armedPending: false });
+    }
+  },
+
+  fetchAccessLogs: async (deviceCode, limit = 50) => {
+    set({ logsLoading: true, logsError: null });
+    try {
+      const accessLogs = await deviceRepository.getAccessLogs(deviceCode, limit);
+      set({ accessLogs, logsLoading: false });
+    } catch (err) {
+      set({
+        logsLoading: false,
+        logsError: extractApiErrorMessage(err),
+      });
+    }
+  },
+
+  updateKeypadPin: async (deviceCode, pinCode) => {
+    await deviceRepository.updatePin(deviceCode, pinCode);
+    await get().fetchAccessLogs(deviceCode);
   },
 
   pushLiveAlert: (alert) => {

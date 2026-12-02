@@ -157,3 +157,15 @@
 - **Vấn đề kỹ thuật đã giải quyết:**
   1. Stacking context giữa hàng lưới trên (`Nhiệt độ`) và khối anh em cùng cấp bên dưới (`Relay tải`) khiến phần đáy popup hover bị che -> thêm `gridElevatedZ: { zIndex: 90 }` khi đang hover trong zone đó và đặt `pointerEvents="none"` cho popup.
   2. Flex wrap ngang của `SimulationControlBar` trên màn hình `390px` đẩy nút `Gây đột biến ngay` tràn mép phải -> chuyển `flexDirection: 'column'` cho `< 920px` để mọi nút tự gập thành 2 hàng gọn bên trong thẻ.
+
+---
+
+### Lab 3 — Phase 2 (Nhóm 2: An ninh 2 cửa, Keypad 3x4, Nhật ký & Push Notification 3 trạng thái)
+
+- **Luồng hiệu quả:** Đối chiếu chữ ký `NotificationBehavior` trực tiếp trong `mobile/node_modules/expo-notifications/build/Notifications.types.d.ts#L601-L609` trước khi viết `pushNotificationService.ts` giúp tránh lỗi compile `shouldShowAlert` đã deprecated ở Expo SDK 54; việc bọc các thành phần mới (`DoorSecurityCard`, `KeypadPinSection`, `AccessLogsSection`) tách biệt rõ ràng giữ `SecurityScreen` và `DashboardScreen` gọn gàng.
+- **Tài liệu đã khai thác chính:**
+  - `docs/04-push-notification.md#L100-L131` (kiến trúc 3 trạng thái Push + Deep Link)
+  - `server/src/routes/device.routes.ts#L124-L256`, `#L440-L469` (hợp đồng `/access-logs`, `/control`, `/pin`)
+  - `server/src/routes/notification.routes.ts#L13-L45` (`POST/DELETE /notifications/token`)
+  - `mobile/node_modules/expo-notifications/build/Notifications.types.d.ts#L601-L609` (`shouldShowBanner`, `shouldShowList`)
+- **Vấn đề kỹ thuật đã giải quyết:** Đặt `DoorSecurityCard` ngay dưới `safetyZone` (cột `4/10`) với `zIndex: 1` giúp giữ nguyên vị trí nổi trên của popup Hover `Gas / Khói` và `PM2.5` (`zIndex: 60`); dùng inline feedback banner trong `KeypadPinSection` thay cho `Alert.alert` để thông báo lỗi/thành công hiển thị rõ trên cả Web và Expo Go.

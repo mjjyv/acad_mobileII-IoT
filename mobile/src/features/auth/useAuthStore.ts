@@ -8,6 +8,7 @@ import {
   setApiBaseUrl,
 } from '@/core/network/apiClient';
 import { mqttService } from '@/core/network/mqttService';
+import { unregisterDevicePushToken } from '@/core/services/pushNotificationService';
 
 const STORAGE_KEY = 'smarthome_auth_v1';
 
@@ -28,10 +29,12 @@ interface PersistedAuthState {
 }
 
 interface AuthStore extends PersistedAuthState {
+  pushToken: string | null;
   hydrated: boolean;
   isLoading: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
+  setPushToken: (token: string | null) => void;
   login: (params: {
     email: string;
     password: string;
@@ -63,9 +66,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   mqttWsUrl: DEFAULT_CONFIG.mqttWsUrl,
   mqttUser: DEFAULT_CONFIG.mqttUser,
   mqttPass: DEFAULT_CONFIG.mqttPass,
+  pushToken: null,
   hydrated: false,
   isLoading: false,
   error: null,
+
+  setPushToken: (pushToken) => set({ pushToken }),
 
   hydrate: async () => {
     try {
@@ -148,7 +154,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   logout: async () => {
-    const { apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode } = get();
+    const { apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode, pushToken } = get();
+    await unregisterDevicePushToken(pushToken);
     mqttService.disconnect();
     setApiAuthToken(null);
     await savePersisted({
@@ -160,7 +167,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       mqttUser,
       mqttPass,
     });
-    set({ accessToken: null, user: null, error: null });
+    set({ accessToken: null, user: null, pushToken: null, error: null });
   },
 
   clearError: () => set({ error: null }),

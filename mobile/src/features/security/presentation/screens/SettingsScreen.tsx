@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { API_PRESETS } from '@/core/config/env';
+import { triggerLocalTestAlert } from '@/core/services/pushNotificationService';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
@@ -178,6 +179,13 @@ export function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      <TouchableOpacity
+        style={styles.testPushBtn}
+        onPress={() => void triggerLocalTestAlert(deviceCode)}
+      >
+        <Text style={styles.testPushText}>Thử nghiệm Push Notification & Deep Link</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity style={styles.logoutBtn} onPress={() => void logout()}>
         <Text style={styles.logoutText}>Đăng xuất khỏi tài khoản</Text>
       </TouchableOpacity>
@@ -279,6 +287,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryBtnText: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  testPushBtn: {
+    backgroundColor: colors.accentBg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    borderRadius: radius.full,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  testPushText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
   logoutBtn: {
     backgroundColor: colors.surface,
     borderWidth: 1,

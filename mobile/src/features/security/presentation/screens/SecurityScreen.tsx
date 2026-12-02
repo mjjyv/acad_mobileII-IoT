@@ -1,17 +1,35 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
+import { DoorSecurityCard } from '@/features/dashboard/presentation/components/DoorSecurityCard';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import { AccessLogsSection } from '../components/AccessLogsSection';
 import { AutomationRulesSection } from '../components/AutomationRulesSection';
+import { KeypadPinSection } from '../components/KeypadPinSection';
 
 export function SecurityScreen() {
   const { deviceCode } = useAuthStore();
-  const { rulesLoading, fetchRules } = useDashboardStore();
+  const {
+    device,
+    telemetry,
+    rulesLoading,
+    logsLoading,
+    armedPending,
+    relayPending,
+    fetchRules,
+    fetchAccessLogs,
+    toggleSecurityArmed,
+    toggleRelay,
+  } = useDashboardStore();
+
+  const refreshAll = useCallback(() => {
+    void Promise.all([fetchRules(deviceCode), fetchAccessLogs(deviceCode)]);
+  }, [deviceCode, fetchAccessLogs, fetchRules]);
 
   useEffect(() => {
-    void fetchRules(deviceCode);
-  }, [deviceCode, fetchRules]);
+    refreshAll();
+  }, [refreshAll]);
 
   return (
     <ScrollView
@@ -19,20 +37,39 @@ export function SecurityScreen() {
       contentContainerStyle={styles.container}
       refreshControl={
         <RefreshControl
-          refreshing={rulesLoading}
-          onRefresh={() => void fetchRules(deviceCode)}
+          refreshing={rulesLoading || logsLoading}
+          onRefresh={refreshAll}
           tintColor={colors.textPrimary}
         />
       }
     >
       <View style={styles.editorialHeader}>
-        <Text style={styles.metaLine}>Tự động hóa 2 tầng · {deviceCode} · Rule Engine + Edge</Text>
-        <Text style={styles.pageTitle}>Luật Tự động hóa & An toàn</Text>
+        <Text style={styles.metaLine}>
+          An ninh, Keypad 3x4 & Tự động hóa · {deviceCode}
+        </Text>
+        <Text style={styles.pageTitle}>An ninh, Keypad & Luật tự động</Text>
         <Text style={styles.pageLead}>
-          Cấu hình ngưỡng kích hoạt cho Khí Gas MQ2, Bụi mịn PM2.5, Độ ẩm đất, Nhiệt độ và Nguồn
-          dự phòng UPS.
+          Kiểm soát trạng thái 2 cửa từ, đổi mã PIN Keypad 3x4, tra cứu nhật ký ra vào và quản trị
+          luật tự động hóa theo ngưỡng an toàn.
         </Text>
       </View>
+
+      <View style={styles.sectionBlock}>
+        <DoorSecurityCard
+          door1Open={telemetry?.door1Open ?? false}
+          door2Open={telemetry?.door2Open ?? false}
+          securityArmed={device.securityArmed}
+          relayState={device.relayState}
+          armedPending={armedPending}
+          relayPending={relayPending}
+          onToggleArmed={(val) => void toggleSecurityArmed(val)}
+          onToggleRelay={(val) => void toggleRelay(val)}
+        />
+      </View>
+
+      <KeypadPinSection />
+
+      <AccessLogsSection />
 
       <AutomationRulesSection />
 
@@ -53,10 +90,10 @@ export function SecurityScreen() {
       </View>
 
       <View style={styles.quoteBlock}>
-        <Text style={styles.quoteTitle}>Mở rộng tiếp ở Phase 2 (Nhóm 2 · An ninh)</Text>
+        <Text style={styles.quoteTitle}>Mở rộng tiếp ở Phase 3 (Nhóm 1, 4, 6 & Ngôi nhà 2.5D)</Text>
         <Text style={styles.quoteItem}>
-          Đổi mã PIN Keypad 3x4 (4 chữ số), theo dõi trạng thái 2 cửa từ, tra cứu Nhật ký ra vào
-          lọc theo sự kiện và nhận Push Notification 3 trạng thái.
+          Điều khiển đèn NeoPixel Dimming/Nhiệt độ màu, Rèm/Cổng Servo 0–100%, 3 Kịch bản 1 chạm
+          (Về nhà / Ra ngoài / Ban đêm) và Mô hình Ngôi nhà Trực quan 2.5D.
         </Text>
       </View>
     </ScrollView>
@@ -68,7 +105,7 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     paddingBottom: 40,
-    maxWidth: 720,
+    maxWidth: 760,
     width: '100%',
     alignSelf: 'center',
   },
@@ -90,6 +127,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 6,
     lineHeight: 21,
+  },
+  sectionBlock: {
+    marginBottom: spacing.xl,
   },
   edgeCard: {
     backgroundColor: colors.surface,

@@ -1,6 +1,14 @@
 import { createNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 import type { ChartMetricKey } from '@/features/dashboard/domain/entities';
 
+export interface AlertDetailParams {
+  alertType: string;
+  severity: string;
+  message: string;
+  createdAt: string;
+  deviceCode: string;
+}
+
 export type MainTabParamList = {
   Dashboard: undefined;
   Charts: { metric?: ChartMetricKey } | undefined;
@@ -11,6 +19,7 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   Login: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  AlertDetail: AlertDetailParams;
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -33,5 +42,11 @@ export function navigateToSecurity() {
 export function navigateToSettings() {
   if (navigationRef.isReady()) {
     navigationRef.navigate('MainTabs', { screen: 'Settings' });
+  }
+}
+
+export function navigateToAlertDetail(params: AlertDetailParams) {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('AlertDetail', params);
   }
 }

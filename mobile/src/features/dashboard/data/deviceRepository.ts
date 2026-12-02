@@ -1,5 +1,6 @@
 import { apiClient } from '@/core/network/apiClient';
 import type {
+  AccessLogItem,
   AutomationRule,
   CreateRulePayload,
   LightMode,
@@ -118,5 +119,36 @@ export const deviceRepository = {
 
   async deleteRule(deviceCode: string, ruleId: string): Promise<void> {
     await apiClient.delete(`/devices/${deviceCode}/rules/${ruleId}`);
+  },
+
+  async controlDevice(
+    deviceCode: string,
+    payload: {
+      relayState?: boolean;
+      manualOverride?: boolean;
+      securityArmed?: boolean;
+    }
+  ): Promise<{
+    deviceCode: string;
+    updatedState: {
+      relayState: boolean;
+      securityArmed: boolean;
+    };
+    syncStatus: string;
+  }> {
+    const res = await apiClient.post(`/devices/${deviceCode}/control`, payload);
+    return res.data;
+  },
+
+  async getAccessLogs(deviceCode: string, limit = 50): Promise<AccessLogItem[]> {
+    const res = await apiClient.get<{ items: AccessLogItem[] }>(
+      `/devices/${deviceCode}/access-logs`,
+      { params: { limit } }
+    );
+    return res.data.items;
+  },
+
+  async updatePin(deviceCode: string, pinCode: string): Promise<void> {
+    await apiClient.put(`/devices/${deviceCode}/pin`, { pinCode });
   },
 };

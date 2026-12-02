@@ -4,12 +4,17 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
+import {
+  registerDevicePushToken,
+  setupThreeStatePushListeners,
+} from '@/core/services/pushNotificationService';
 import { colors, typography } from '@/core/theme/tokens';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { DashboardScreen } from '@/features/dashboard/presentation/screens/DashboardScreen';
 import { SensorChartScreen } from '@/features/dashboard/presentation/screens/SensorChartScreen';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import { AlertDetailScreen } from '@/features/security/presentation/screens/AlertDetailScreen';
 import { SecurityScreen } from '@/features/security/presentation/screens/SecurityScreen';
 import { SettingsScreen } from '@/features/security/presentation/screens/SettingsScreen';
 import {
@@ -49,17 +54,23 @@ function ChartTabIcon({ color }: { color: string }) {
   );
 }
 
-function RuleTabIcon({ color }: { color: string }) {
+function ShieldTabIcon({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M4 7h16M4 17h16"
+        d="M12 3l7 3v5c0 5-3.5 9.2-7 10.5C8.5 20.2 5 16 5 11V6l7-3z"
         stroke={color}
         strokeWidth={1.8}
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <Circle cx="9" cy="7" r="2.2" fill={colors.surface} stroke={color} strokeWidth={1.8} />
-      <Circle cx="15" cy="17" r="2.2" fill={colors.surface} stroke={color} strokeWidth={1.8} />
+      <Path
+        d="M9.5 12l1.8 1.8L15 10"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
@@ -80,8 +91,8 @@ function SettingsTabIcon({ color }: { color: string }) {
 }
 
 function MainTabs() {
-  const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
-  const { initRealtime, stepSimulation } = useDashboardStore();
+  const { mqttWsUrl, mqttUser, mqttPass, deviceCode, setPushToken } = useAuthStore();
+  const { initRealtime, stepSimulation, pushLiveAlert } = useDashboardStore();
 
   useEffect(() => {
     void initRealtime({
@@ -98,6 +109,27 @@ function MainTabs() {
     }, 2500);
     return () => clearInterval(simTimer);
   }, [stepSimulation]);
+
+  useEffect(() => {
+    void registerDevicePushToken().then((token) => {
+      if (token) {
+        setPushToken(token);
+      }
+    });
+
+    const sub = setupThreeStatePushListeners((title, body) => {
+      pushLiveAlert({
+        alertType: title,
+        severity: 'CRITICAL',
+        message: body,
+        createdAt: new Date().toISOString(),
+      });
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [pushLiveAlert, setPushToken]);
 
   return (
     <Tab.Navigator
@@ -155,8 +187,8 @@ function MainTabs() {
         name="Security"
         component={SecurityScreen}
         options={{
-          title: 'Luật tự động',
-          tabBarIcon: ({ color }) => <RuleTabIcon color={color} />,
+          title: 'An ninh',
+          tabBarIcon: ({ color }) => <ShieldTabIcon color={color} />,
         }}
       />
       <Tab.Screen
@@ -215,7 +247,21 @@ export function AppNavigator() {
         }}
       >
         {accessToken ? (
-          <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+          <>
+            <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen
+              name="AlertDetail"
+              component={AlertDetailScreen}
+              options={{
+                title: 'Chi tiết cảnh báo',
+                headerTitleStyle: {
+                  fontFamily: typography.serif,
+                  fontSize: 18,
+                  fontWeight: '700',
+                },
+              }}
+            />
+          </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         )}
