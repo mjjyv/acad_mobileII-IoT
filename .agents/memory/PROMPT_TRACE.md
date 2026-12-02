@@ -75,4 +75,13 @@
 - **Formatted Spec:**
   - *Mục tiêu:* Gắn Wokwi Public URL thật vào `README.md`, `docs/00-INDEX.md`, `docs/06-testing-handover.md`, `GUIDE.v2.md`, `PROJECT_CORE.md`; chốt **Supabase** (ưu tiên Session Pooler IPv4 `:5432` cho Render) vào `.env.example`, `server/.env.example`, `server/README.md`, `PROJECT_CORE.md`; giải đáp rõ rủi ro & biện pháp cô lập bảo mật khi Wokwi Public hiển thị `esp32_sh_01`.
   - *Ràng buộc:* Giữ nguyên placeholder mật khẩu trong `firmware/sketch.ino` trên GitHub.
-- **Outcome:** Đã cập nhật toàn bộ tài liệu + cấu hình liên quan, chạy kiểm tra liên kết & quét secret và đồng bộ lên GitHub `origin/main`.
+- **Outcome:** Đã cập nhật toàn bộ tài liệu + cấu hình liên quan, chạy kiểm tra liên kết & quét secret và đồng bộ lên GitHub `origin/main` (`4971c0e`).
+
+---
+
+## [TRACE-08] 2026-12-02 — Triển khai Toàn diện Giai đoạn 2 (`server/` Node.js/TypeScript + Prisma + BullMQ + Swagger)
+- **Raw Prompt:** *"EMQX CLOUD SERVERLESS VERIFICATION ổn, đã điền xong server/.env. Lên kế hoạch và bắt đầu dựng code Giai đoạn 2."*
+- **Formatted Spec:**
+  - *Mục tiêu:* Xây dựng toàn bộ mã nguồn `/server` theo Hướng 1 (`Prisma` 6 bảng trên Supabase, `MqttService` kết nối EMQX `mqtts://...:8883`, `RuleEngine` có cooldown 60s, `PushNotificationWorker` trên Upstash `rediss://` + Firebase Admin, RESTful API + Swagger UI `/api-docs` + `Dockerfile`).
+  - *Ràng buộc:* Không đọc/in nội dung `server/.env` ra log hay commit lên Git; chuyển `BigInt` sang `string` khi trả JSON; chạy `typecheck`, `build`, `prisma db push`, `seed` và test E2E `curl`.
+- **Outcome:** Đã build thành công (0 lỗi TS), đẩy schema + seed lên Supabase, kiểm thử E2E pass toàn bộ (`/health`, `/api-docs/`, `/auth/login`, `/latest`, `/history`, validate PIN 400) kết nối thật tới EMQX Cloud, Upstash Redis và Firebase Admin, rồi đẩy lên GitHub.

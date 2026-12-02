@@ -1,6 +1,6 @@
 # PROJECT_CORE — Nhận thức Cốt lõi Dự án (Living Core Awareness)
 
-> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0 & Phase 1 đã kiểm chứng chạy thực tế thành công trên Wokwi + EMQX Cloud (`yfdc22a2`); đang hoàn tất Bước 1 chuẩn bị dữ liệu Cloud (`Neon`, `Upstash`, `Firebase`, log Broker) để triển khai **Phase 2 (`server/`)**.
+> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0, Phase 1 và mã nguồn **Phase 2 (`server/`)** đã hoàn tất & kiểm thử E2E thành công với EMQX Cloud + Supabase + Upstash + Firebase; sẵn sàng deploy Render và bước sang **Phase 3 (`mobile/` — React Native 60% điểm)**.
 
 ---
 
@@ -57,6 +57,6 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HT
 | :---: | :--- | :---: | :--- |
 | **Phase 0** | Monorepo Scaffolding (`.gitignore`, `.env.example`, `docker-compose.yml`, thư mục gốc) | **Hoàn tất** | Đã cập nhật địa chỉ EMQX Cloud Serverless. |
 | **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Hoàn tất 100% (Public)** | Wokwi Public URL: `https://wokwi.com/projects/482193135723911169`. Đã chạy ổn định với EMQX TLS `:8883`. |
-| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Đang ở Bước 1 (Chuẩn bị Cloud)** | Đã chọn **Supabase** (PostgreSQL) + **Upstash** (Redis) + **EMQX Cloud** (`yfdc22a2`). Chờ thông số `.env` để dựng code `/server`. |
+| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Code hoàn tất & Pass E2E** | Đã `db push` + `seed` lên Supabase, test E2E pass với EMQX `:8883`, Upstash `rediss://`, Firebase Admin & Swagger `/api-docs`. Còn bước deploy lên Render. |
 | **Phase 3** | Mobile App (`mobile/`: React Native TypeScript, Clean Arch + MVVM, WSS `:8084`, FCM + Notifee) | **Chờ triển khai** | Có thể phát triển song song ngay khi tạo xong user `homeowner_01` trên EMQX Cloud. |
 | **Phase 4–5** | Tài liệu, Slide, Video & Kiểm thử E2E (`TC-01..TC-08`) | **Tài liệu `/docs` đã đồng bộ v2.2** | Cần cập nhật 06 URL Public sau khi hoàn tất code & deploy. |

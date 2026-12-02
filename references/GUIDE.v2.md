@@ -103,16 +103,16 @@ Thay vì làm xong 100% Wokwi mới dựng App, dự án áp dụng luồng **Co
 - [x] Nạp `sketch.ino` (đã điền `MQTT_PASS` thật của `esp32_sh_01`), `diagram.json`, `libraries.txt` lên Wokwi Web, xác nhận kết nối `yfdc22a2.ala.asia-southeast1.emqxsl.com:8883` thành công và bật **Public Link** (`https://wokwi.com/projects/482193135723911169`).
 
 ### Giai đoạn 2: Hạ tầng Cloud Broker & Backend (`/server` – Bài Lab 2, 20%)
-- [ ] **Chuẩn bị hạ tầng Cloud miễn phí:**
-  - [ ] Cài `mosquitto-clients` trên Debian 13 (`sudo apt install -y mosquitto-clients`) và test `mosquitto_pub`/`mosquitto_sub` TLS `:8883` với cờ Retain `-r` và QoS `-q 1`.
-  - [ ] Trên Cluster **EMQX Cloud Serverless (`yfdc22a2`)**, tạo 3 tài khoản (`esp32_sh_01`, `homeowner_01`, `backend_service`) trong *Authentication* và thiết lập rule Allow + Deny fallback trong *Default Authorization* (lưu ảnh chụp minh chứng B1, B3).
-  - [ ] Tạo PostgreSQL trên **Neon/Supabase** (`?sslmode=require`), Redis trên **Upstash** (`rediss://...`), và Service Account trên **Firebase Console** (`FIREBASE_*`).
-- [ ] **Xây dựng mã nguồn Backend Node.js/TypeScript (`/server`):**
-  - [ ] Cài đặt Express/Fastify, `mqtt`, Prisma ORM, `ioredis`, `bullmq`, `firebase-admin`, `zod`, `jsonwebtoken`, `bcryptjs`, `swagger-ui-express`.
-  - [ ] Viết `prisma/schema.prisma` (6 bảng + Composite Index `(device_id, recorded_at DESC)`) và `prisma/seed.ts` (tài khoản mẫu, `ESP32_SH_01`, PIN `2580` băm).
-  - [ ] Viết `MqttSubscriberService` (kết nối EMQX `mqtts://...:8883`), `RuleEngine`, `PushNotificationWorker` (BullMQ batch 500 tokens + pruning `UNREGISTERED`).
-  - [ ] Hoàn thiện các REST endpoint (`/auth/login`, `/devices/:code/latest`, `/sensors/history`, `/devices/:code/access-logs`, `/devices/:code/control`, `/devices/:code/rules`, `/devices/:code/pin`, `/notifications/token`), `GET /health` và **Swagger UI** `/api-docs`.
-  - [ ] Deploy lên **Render**, cấu hình Cron/UptimeRobot ping `/health` mỗi 10 phút và xuất bản script/log test Broker (cho `B4`).
+- [x] **Chuẩn bị hạ tầng Cloud miễn phí:**
+  - [x] Cài `mosquitto-clients` trên Debian 13 (`sudo apt install -y mosquitto-clients`) và test `mosquitto_pub`/`mosquitto_sub` TLS `:8883` với cờ Retain `-r` và QoS `-q 1`.
+  - [x] Trên Cluster **EMQX Cloud Serverless (`yfdc22a2`)**, tạo 3 tài khoản (`esp32_sh_01`, `homeowner_01`, `backend_service`) trong *Authentication* và thiết lập rule Allow + Deny fallback trong *Default Authorization* (lưu ảnh chụp minh chứng B1, B3).
+  - [x] Tạo PostgreSQL trên **Supabase** (`?sslmode=require`), Redis trên **Upstash** (`rediss://...`), và Service Account trên **Firebase Console** (`FIREBASE_*`).
+- [x] **Xây dựng mã nguồn Backend Node.js/TypeScript (`/server`):**
+  - [x] Cài đặt Express, `mqtt`, Prisma ORM, `ioredis`, `bullmq`, `firebase-admin`, `zod`, `jsonwebtoken`, `bcryptjs`, `swagger-ui-express`.
+  - [x] Viết `prisma/schema.prisma` (6 bảng + Composite Index `(device_id, recorded_at DESC)`) và `prisma/seed.ts` (tài khoản mẫu `admin@smarthome.local`, `ESP32_SH_01`, PIN `2580` băm).
+  - [x] Viết `MqttSubscriberService` (kết nối EMQX `mqtts://...:8883`), `RuleEngine`, `PushNotificationWorker` (BullMQ batch 500 tokens + pruning `UNREGISTERED`).
+  - [x] Hoàn thiện các REST endpoint (`/auth/login`, `/devices/:code/latest`, `/sensors/history`, `/devices/:code/access-logs`, `/devices/:code/control`, `/devices/:code/rules`, `/devices/:code/pin`, `/notifications/token`), `GET /health` và **Swagger UI** `/api-docs`.
+  - [ ] Deploy lên **Render**, cấu hình Cron/UptimeRobot ping `/health` mỗi 10 phút và đính kèm URL Swagger vào `README.md`.
 
 ### Giai đoạn 3: Ứng dụng Di động React Native (`/mobile` – Bài Lab 3, 60%)
 - [ ] **Chuẩn bị môi trường Debian 13:** Chọn Expo + Expo Go trên điện thoại thật (hoặc cài `openjdk-17-jdk` + `adb` nếu build `.apk` cục bộ).

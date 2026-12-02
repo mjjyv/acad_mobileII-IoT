@@ -49,3 +49,14 @@
   - `references/log-run-wokwi-01.md#L15-L21`: Ghi nhận crash `E (9802) task_wdt: Task watchdog got triggered ... - IDLE0 (CPU 0) ... CPU 0: CloudSync` ngay khi bắt tay TLS tới `:8883`.
 - **Vấn đề khó đã giải quyết:**
   - *Task Watchdog (`IDLE0`) reboot ESP32 trong Wokwi khi chạy TLS Handshake:* Trên trình giả lập WebAssembly Wokwi, `mbedTLS` xử lý handshake tốn > 5 giây và giữ CPU Core 0 (`CloudSync` Priority 2 > `IDLE0` Priority 0), làm `IDLE0` không kịp reset TWDT. Giải pháp: dùng `#if ESP_IDF_VERSION_MAJOR >= 5` gọi `esp_task_wdt_reconfigure()` (và `#else` `esp_task_wdt_init(30, false)`) với `timeout_ms = 30000`, `idle_core_mask = 0`, `trigger_panic = false`, kết hợp `espClient.setHandshakeTimeout(30)` + `espClient.lastError()` để chẩn đoán lỗi TLS/Auth (`rc=5`) rõ ràng trên Serial Monitor.
+
+---
+
+## Phase 2 — Backend Node.js/TypeScript (`/server`)
+- **Luồng làm việc hiệu quả nhất:** Song song hóa cài đặt `npm install` với viết mã nguồn Prisma/Services, sau đó chạy `prisma db push` + `prisma:seed` trực tiếp lên Supabase rồi kiểm thử E2E bằng `curl` trên cổng tách biệt (`PORT=3100`) để tránh xung đột với dịch vụ khác đang chạy trên cổng `3000`.
+- **Tài liệu & dòng đã khai thác:**
+  - `docs/03-broker-backend-api.md#L111-L199`: Lược đồ ERD 6 bảng (`USERS`, `DEVICES`, `SENSOR_LOGS` có index `(device_id, recorded_at DESC)`, `ACCESS_LOGS`, `AUTOMATION_RULES`, `USER_FCM_TOKENS`) và bảng đặc tả 9 RESTful endpoints.
+  - `docs/04-push-notification.md#L40-L95`: Hybrid JSON Payload cho FCM/APNs và quản trị vòng đời token (batch 500, pruning `UNREGISTERED`).
+- **Vấn đề khó đã giải quyết:**
+  - *Tương thích Upstash Redis (`rediss://`) với BullMQ:* Phải cấu hình `maxRetriesPerRequest: null`, `enableReadyCheck: false`, `tls: {}` và nới `stalledInterval: 60000`, `drainDelay: 10` để BullMQ chạy ổn định mà không đốt hết quota miễn phí của Upstash.
+  - *Tuần tự hóa `BigInt` & `EADDRINUSE`:* Chuyển `SensorLog.id` / `AccessLog.id` sang `.toString()` trước khi `res.json()`, và phát hiện cổng `3000` trên máy dev có tiến trình khác chiếm dụng nên test E2E qua `PORT=3100`.
