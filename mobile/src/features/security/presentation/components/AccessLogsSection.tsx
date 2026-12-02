@@ -25,9 +25,18 @@ const FILTER_OPTIONS: { key: LogFilter; label: string }[] = [
 
 export function AccessLogsSection() {
   const { deviceCode } = useAuthStore();
-  const { accessLogs, logsLoading, logsError, logFilter, fetchAccessLogs, setLogFilter } =
-    useDashboardStore();
+  const {
+    accessLogs,
+    logsLoading,
+    logsError,
+    logFilter,
+    checkedLogIds,
+    fetchAccessLogs,
+    setLogFilter,
+    toggleLogChecked,
+  } = useDashboardStore();
   const [expanded, setExpanded] = useState(false);
+  const checkedSet = useMemo(() => new Set(checkedLogIds), [checkedLogIds]);
 
   const filteredLogs = useMemo(() => {
     if (logFilter === 'ALL') return accessLogs;
@@ -44,6 +53,7 @@ export function AccessLogsSection() {
   const cappedLogs = filteredLogs.slice(0, EXPANDED_LOG_LIMIT);
   const visibleLogs = expanded ? cappedLogs : cappedLogs.slice(0, COMPACT_LOG_LIMIT);
   const hiddenCount = Math.max(0, cappedLogs.length - COMPACT_LOG_LIMIT);
+  const checkedInFiltered = filteredLogs.filter((item) => checkedSet.has(item.id)).length;
 
   return (
     <View style={styles.wrapper}>
@@ -51,7 +61,8 @@ export function AccessLogsSection() {
         <View style={styles.headerTextWrap}>
           <Text style={styles.sectionTitle}>Nhật ký ra vào & Sự kiện ({filteredLogs.length})</Text>
           <Text style={styles.sectionSub}>
-            Chạm từng bản ghi để mở chi tiết cảnh báo và thao tác khẩn cấp.
+            Đã kiểm tra {checkedInFiltered}/{filteredLogs.length} bản ghi · Chạm dòng để xem chi
+            tiết.
           </Text>
         </View>
         <TouchableOpacity
@@ -95,21 +106,21 @@ export function AccessLogsSection() {
             {visibleLogs.map((item, idx) => {
               const isLastRow = idx === visibleLogs.length - 1 && hiddenCount === 0;
               const severity = item.isSuccess ? 'INFO' : 'CRITICAL';
+              const isChecked = checkedSet.has(item.id);
               return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.logRow, isLastRow && styles.rowLast]}
-                  onPress={() =>
-                    navigateToAlertDetail({
-                      alertType: item.eventType,
-                      severity,
-                      message: item.description,
-                      createdAt: item.createdAt,
-                      deviceCode,
-                    })
-                  }
-                >
-                  <View style={styles.logMain}>
+                <View key={item.id} style={[styles.logRow, isLastRow && styles.rowLast]}>
+                  <TouchableOpacity
+                    style={[styles.logMain, isChecked && styles.logCheckedMuted]}
+                    onPress={() =>
+                      navigateToAlertDetail({
+                        alertType: item.eventType,
+                        severity,
+                        message: item.description,
+                        createdAt: item.createdAt,
+                        deviceCode,
+                      })
+                    }
+                  >
                     <View style={styles.logTop}>
                       <Text
                         style={[
@@ -126,9 +137,16 @@ export function AccessLogsSection() {
                     <Text style={styles.description} numberOfLines={2}>
                       {item.description}
                     </Text>
-                  </View>
-                  <Text style={styles.chevron}>›</Text>
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.checkBtn, isChecked && styles.checkBtnActive]}
+                    onPress={() => toggleLogChecked(item.id)}
+                  >
+                    <Text style={[styles.checkBtnText, isChecked && styles.checkBtnTextActive]}>
+                      {isChecked ? '✓ Đã kiểm tra' : 'Đánh dấu'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               );
             })}
             {hiddenCount > 0 ? (
@@ -150,7 +168,7 @@ export function AccessLogsSection() {
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: spacing.xl,
+    marginBottom: 0,
   },
   headerRow: {
     flexDirection: 'row',
@@ -287,9 +305,27 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     lineHeight: 18,
   },
-  chevron: {
-    fontSize: 18,
-    color: colors.textMuted,
+  logCheckedMuted: {
+    opacity: 0.65,
+  },
+  checkBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  checkBtnActive: {
+    backgroundColor: colors.successBg,
+    borderColor: colors.success,
+  },
+  checkBtnText: {
+    fontSize: 12,
     fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  checkBtnTextActive: {
+    color: colors.success,
   },
 });

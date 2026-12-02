@@ -38,8 +38,9 @@ export function AutomationRulesSection() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
-  // Rule Builder state
+  // Rule Builder / Editor state
   const [showBuilder, setShowBuilder] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [newMetric, setNewMetric] = useState<RuleMetric>('gas_ppm');
   const [newOperator, setNewOperator] = useState<'GT' | 'LT'>('GT');
   const [newThreshold, setNewThreshold] = useState('600');
@@ -62,7 +63,23 @@ export function AutomationRulesSection() {
     setFeedback(null);
   };
 
-  const handleCreateRule = async () => {
+  const handleStartEditRule = (rule: AutomationRule) => {
+    setEditingRuleId(rule.id);
+    setNewMetric(rule.metric);
+    setNewOperator(rule.operator === 'LT' ? 'LT' : 'GT');
+    setNewThreshold(String(rule.thresholdValue));
+    setNewAction(rule.actionType);
+    setConfirmDeleteId(null);
+    setFeedback(null);
+    setShowBuilder(true);
+  };
+
+  const handleCancelBuilder = () => {
+    setShowBuilder(false);
+    setEditingRuleId(null);
+  };
+
+  const handleSubmitBuilder = async () => {
     const numericVal = Number(newThreshold.trim());
     if (!newThreshold.trim() || Number.isNaN(numericVal)) {
       setFeedback({ kind: 'error', message: 'Ngưỡng kích hoạt phải là một số hợp lệ.' });
@@ -88,12 +105,27 @@ export function AutomationRulesSection() {
     setCreating(true);
     setFeedback(null);
     try {
-      await addRule(deviceCode, validated.data);
-      setShowBuilder(false);
-      setFeedback({
-        kind: 'success',
-        message: `Đã thêm luật mới cho ${getRuleMetricMeta(newMetric).label}.`,
-      });
+      if (editingRuleId) {
+        await editRule(deviceCode, editingRuleId, {
+          metric: validated.data.metric,
+          operator: validated.data.operator,
+          thresholdValue: validated.data.thresholdValue,
+          actionType: validated.data.actionType,
+        });
+        setShowBuilder(false);
+        setEditingRuleId(null);
+        setFeedback({
+          kind: 'success',
+          message: `Đã cập nhật luật ${getRuleMetricMeta(newMetric).label}.`,
+        });
+      } else {
+        await addRule(deviceCode, validated.data);
+        setShowBuilder(false);
+        setFeedback({
+          kind: 'success',
+          message: `Đã thêm luật mới cho ${getRuleMetricMeta(newMetric).label}.`,
+        });
+      }
     } catch (err) {
       setFeedback({ kind: 'error', message: extractApiErrorMessage(err) });
     } finally {
@@ -187,7 +219,12 @@ export function AutomationRulesSection() {
         <TouchableOpacity
           style={[styles.builderToggleBtn, showBuilder && styles.builderToggleBtnActive]}
           onPress={() => {
-            setShowBuilder((v) => !v);
+            if (showBuilder) {
+              handleCancelBuilder();
+            } else {
+              setEditingRuleId(null);
+              setShowBuilder(true);
+            }
             setConfirmDeleteId(null);
           }}
         >
@@ -228,7 +265,9 @@ export function AutomationRulesSection() {
 
       {showBuilder ? (
         <View style={styles.builderCard}>
-          <Text style={styles.builderTitle}>Thêm luật tự động hóa mới</Text>
+          <Text style={styles.builderTitle}>
+            {editingRuleId ? 'Chỉnh sửa luật tự động hóa' : 'Thêm luật tự động hóa mới'}
+          </Text>
 
           <Text style={styles.fieldLabel}>1. Chỉ số cảm biến</Text>
           <View style={styles.chipWrap}>
@@ -292,17 +331,30 @@ export function AutomationRulesSection() {
             })}
           </View>
 
-          <TouchableOpacity
-            style={[styles.createBtn, creating && styles.btnDisabled]}
-            disabled={creating}
-            onPress={() => void handleCreateRule()}
-          >
-            {creating ? (
-              <ActivityIndicator size="small" color={colors.surface} />
-            ) : (
-              <Text style={styles.createBtnText}>Lưu luật vào hệ thống</Text>
-            )}
-          </TouchableOpacity>
+          <View style={styles.builderActionRow}>
+            {editingRuleId ? (
+              <TouchableOpacity
+                style={styles.cancelEditBtn}
+                disabled={creating}
+                onPress={handleCancelBuilder}
+              >
+                <Text style={styles.cancelEditBtnText}>Hủy</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.createBtn, creating && styles.btnDisabled, editingRuleId && { flex: 1 }]}
+              disabled={creating}
+              onPress={() => void handleSubmitBuilder()}
+            >
+              {creating ? (
+                <ActivityIndicator size="small" color={colors.surface} />
+              ) : (
+                <Text style={styles.createBtnText}>
+                  {editingRuleId ? 'Lưu thay đổi' : 'Lưu luật vào hệ thống'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
@@ -365,7 +417,15 @@ export function AutomationRulesSection() {
                     disabled={isBusy}
                     onPress={() => void handleSaveThreshold(rule)}
                   >
-                    <Text style={styles.saveRuleText}>Lưu</Text>
+                    <Text style={styles.saveRuleText}>Lưu ngưỡng</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.editFullBtn, isBusy && styles.btnDisabled]}
+                    disabled={isBusy}
+                    onPress={() => handleStartEditRule(rule)}
+                  >
+                    <Text style={styles.editFullText}>Sửa</Text>
                   </TouchableOpacity>
 
                   {confirmingDelete ? (
@@ -524,8 +584,28 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  createBtn: {
+  builderActionRow: {
     marginTop: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  cancelEditBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.full,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  cancelEditBtnText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  createBtn: {
+    flex: 1,
     backgroundColor: colors.primary,
     borderRadius: radius.full,
     paddingVertical: 12,
@@ -631,6 +711,19 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   saveRuleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  editFullBtn: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  editFullText: {
     fontSize: 12,
     fontWeight: '600',
     color: colors.textPrimary,

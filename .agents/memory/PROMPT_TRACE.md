@@ -315,3 +315,20 @@
 4. **Ràng buộc bất biến:** Không biến cảm biến từ cửa thành nút điều khiển phần cứng thật; giữ nguyên 13 topic MQTT chuẩn và không mở thêm MQTT config cho Hysteresis biên; giữ `editorial-taste-ui`.
 5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đạt `0` lỗi; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass hoàn toàn với `0` lỗi console.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ không rollback; commit & push `origin/main`.
+
+
+---
+
+## [TRACE-27] 2026-12-03 — Sửa khóa Relay mô phỏng, Sửa đầy đủ Luật, Nút Sự kiện trên Navbar, Đánh dấu Nhật ký & Màu phân vùng `An ninh`
+
+1. **Mục tiêu gốc:** Khắc phục lỗi không giữ trạng thái khi gạt `Relay đa năng (GPIO 23)` trong chế độ Mô phỏng, mở rộng chức năng sửa đầy đủ luật (không chỉ sửa ngưỡng), lưu danh sách sự kiện gần nhất vào nút trên thanh điều hướng + đánh dấu đã kiểm tra ở Nhật ký, và tô màu nền phân vùng Editorial cho trang `An ninh`.
+2. **Đặc tả chuẩn hóa:**
+   - **Sửa Relay Mô phỏng (`useDashboardStore.ts`):** Đổi điều kiện kiểm tra sang `telemetrySource === 'SIMULATED'`, thêm `simManualRelayOverride` để giữ nguyên trạng thái Relay khi người dùng bật thủ công bất chấp tick Random Walk độ ẩm đất `≥ 45%`.
+   - **Lưu Sự kiện gần nhất & Đánh dấu Nhật ký (`useDashboardStore.ts`):** Lưu `smarthome_recent_alerts_v1` (tối đa 25 sự kiện + `unreadAlertCount`) và `smarthome_checked_logs_v1` (tối đa 200 log IDs) qua `AsyncStorage`, hydrate trong `hydratePrefs()`.
+   - **Navbar Sự kiện (`RecentEventsHeaderButton.tsx` + `AppNavigator.tsx`):** Thêm nút chuông `Sự kiện` ở `headerRight` mọi tab kèm badge số chưa đọc và Modal xem/xóa/chạm mở `AlertDetailScreen`.
+   - **Sửa Luật đầy đủ (`AutomationRulesSection.tsx`):** Thêm nút `Sửa` cạnh `Lưu ngưỡng`, tái sử dụng biểu mẫu `builderCard` cho phép chỉnh Sensor, Điều kiện (`>`/`<`), Ngưỡng và Hành động (`Lưu thay đổi` / `Hủy`).
+   - **Đánh dấu Nhật ký & Màu phân vùng (`AccessLogsSection.tsx`, `SecurityScreen.tsx`):** Thêm pill `Đánh dấu` / `✓ Đã kiểm tra` độc lập trên từng dòng log; bọc 3 vùng `An ninh` bằng `zoneSafetyBg`, `zoneRulesBg`, `zoneClimateBg` từ `tokens.ts`.
+3. **Phân hệ chịu tác động:** `mobile/src/core/components/RecentEventsHeaderButton.tsx`, `mobile/src/navigation/AppNavigator.tsx`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `mobile/src/features/security/presentation/components/AutomationRulesSection.tsx`, `mobile/src/features/security/presentation/components/AccessLogsSection.tsx`, `mobile/src/features/security/presentation/screens/SecurityScreen.tsx`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Giữ nguyên công tắc từ Hall là cảm biến chỉ đọc trên Wokwi thật, bảo toàn `editorial-taste-ui` (>90% nền trung tính), không hardcode secret.
+5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` thoát mã `0`; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass cả 5 hạng mục với `0` lỗi console.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ và đẩy lên `origin/main`.

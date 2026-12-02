@@ -125,23 +125,35 @@ export function SecurityScreen() {
       {isWideSplit ? (
         <View style={styles.splitRow}>
           <View style={styles.leftCol}>
-            {doorSecurityBlock}
-            <KeypadPinSection />
-            <AccessLogsSection />
+            <View style={styles.zoneSecurity}>
+              {doorSecurityBlock}
+              <KeypadPinSection />
+            </View>
+            <View style={styles.zoneLogs}>
+              <AccessLogsSection />
+            </View>
           </View>
           <View style={styles.rightCol}>
-            <AutomationRulesSection />
-            {edgeCardBlock}
+            <View style={styles.zoneRules}>
+              <AutomationRulesSection />
+              {edgeCardBlock}
+            </View>
             {phase3NoteBlock}
           </View>
         </View>
       ) : (
         <>
-          {doorSecurityBlock}
-          <KeypadPinSection />
-          <AutomationRulesSection />
-          {edgeCardBlock}
-          <AccessLogsSection />
+          <View style={styles.zoneSecurity}>
+            {doorSecurityBlock}
+            <KeypadPinSection />
+          </View>
+          <View style={styles.zoneRules}>
+            <AutomationRulesSection />
+            {edgeCardBlock}
+          </View>
+          <View style={styles.zoneLogs}>
+            <AccessLogsSection />
+          </View>
           {phase3NoteBlock}
         </>
       )}
@@ -194,7 +206,31 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   sectionBlock: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
+  },
+  zoneSecurity: {
+    backgroundColor: colors.zoneSafetyBg,
+    borderWidth: 1,
+    borderColor: colors.zoneSafetyBorder,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  zoneLogs: {
+    backgroundColor: colors.zoneRulesBg,
+    borderWidth: 1,
+    borderColor: colors.zoneRulesBorder,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  zoneRules: {
+    backgroundColor: colors.zoneClimateBg,
+    borderWidth: 1,
+    borderColor: colors.zoneClimateBorder,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
   },
   edgeCard: {
     backgroundColor: colors.surface,
@@ -203,7 +239,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
-    marginBottom: spacing.xl,
   },
   edgeTitle: {
     fontSize: 15,

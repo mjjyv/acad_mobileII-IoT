@@ -206,3 +206,17 @@
   - `mobile/src/features/security/presentation/screens/SecurityScreen.tsx#L99-L120` (bố cục `6/4` `isWideSplit`) & `AccessLogsSection.tsx#L19-L135` (thu gọn `5` dòng)
   - `firmware/sketch.ino#L299-L312` (`applyRelayLocked(true, true)` khi `INTRUSION`)
 - **Vấn đề kỹ thuật đã phòng ngừa:** Trong `stepSimulation`, vòng lặp Random Walk của độ ẩm đất (`≥ 45%`) sẽ tự tắt Relay bơm, có thể vô tình tắt còi báo động mô phỏng nếu người dùng đang test xâm nhập -> đã giữ `simRelayState = true` khi `(door1Open || door2Open) && securityArmed`, và bảo toàn trạng thái `relayState`/`securityArmed` mô phỏng trong `refreshLatest`/`onTelemetry`.
+
+
+---
+
+### Sửa Relay mô phỏng, Sửa đầy đủ Luật, Navbar Sự kiện & Màu phân vùng `An ninh`
+
+- **Luồng hiệu quả:** Gom toàn bộ persistence phụ (`smarthome_ui_prefs_v1`, `smarthome_recent_alerts_v1`, `smarthome_checked_logs_v1`) vào `hydratePrefs()` qua `Promise.all` và dùng chung `appendPersistedAlerts` giúp đồng bộ số đếm chưa đọc trên Header bất kể sự kiện phát sinh từ MQTT thật, Simulation hay Rule Engine cục bộ.
+- **Tệp & Dòng đã khai thác:**
+  - `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts#L62-L85`, `#L636-L700`, `#L806-L860` (`simManualRelayOverride`, `appendPersistedAlerts`, `toggleRelay`, `toggleLogChecked`)
+  - `mobile/src/core/components/RecentEventsHeaderButton.tsx#L1-L265` & `mobile/src/navigation/AppNavigator.tsx#L152-L155` (`headerRight`)
+  - `mobile/src/features/security/presentation/components/AutomationRulesSection.tsx#L65-L137` (`handleStartEditRule` & `handleSubmitBuilder`)
+  - `mobile/src/features/security/presentation/components/AccessLogsSection.tsx#L106-L151` (`✓ Đã kiểm tra` tách khỏi thao tác mở `AlertDetail`)
+  - `mobile/src/features/security/presentation/screens/SecurityScreen.tsx#L125-L158`, `#L208-L238` (`zoneSafetyBg`, `zoneRulesBg`, `zoneClimateBg`)
+- **Vấn đề kỹ thuật đã giải quyết:** Trong chế độ `AUTO` khi Wokwi Offline, `dataSourceMode` vẫn là `'AUTO'` trong khi `telemetrySource` là `'SIMULATED'` khiến nhánh `dataSourceMode === 'SIMULATION'` bị bỏ qua và tick Random Walk `soilMoisture >= 45%` tự tắt lại Relay $\rightarrow$ sửa điều kiện thành `telemetrySource === 'SIMULATED'` kèm `simManualRelayOverride`.

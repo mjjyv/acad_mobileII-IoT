@@ -32,6 +32,10 @@ export type LogFilter = 'ALL' | 'SECURITY' | 'CONTROL';
 const MAX_TREND_POINTS = 30;
 const LIVE_MQTT_HOLD_MS = 15000;
 const UI_PREFS_STORAGE_KEY = 'smarthome_ui_prefs_v1';
+const RECENT_ALERTS_STORAGE_KEY = 'smarthome_recent_alerts_v1';
+const CHECKED_LOGS_STORAGE_KEY = 'smarthome_checked_logs_v1';
+const MAX_RECENT_ALERTS = 25;
+const MAX_CHECKED_LOGS = 200;
 const LOCAL_RULE_COOLDOWN_MS = 60_000;
 const localRuleCooldowns: Record<string, number> = {};
 
@@ -41,12 +45,34 @@ interface PersistedUiPrefs {
   logFilter: LogFilter;
 }
 
-async function saveUiPrefs(prefs: PersistedUiPrefs): Promise<void> {
+interface PersistedRecentAlerts {
+  recentAlerts: SecurityAlert[];
+  unreadAlertCount: number;
+}
+
+async function saveStorageJson(key: string, value: unknown): Promise<void> {
   try {
-    await AsyncStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    await AsyncStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Bỏ qua nếu thiết bị hạn chế lưu trữ cục bộ
   }
+}
+
+function appendPersistedAlerts(
+  existing: SecurityAlert[],
+  incoming: SecurityAlert[],
+  currentUnread: number
+): PersistedRecentAlerts {
+  if (incoming.length === 0) {
+    return { recentAlerts: existing, unreadAlertCount: currentUnread };
+  }
+  const nextAlerts = [...incoming, ...existing].slice(0, MAX_RECENT_ALERTS);
+  const nextUnread = Math.min(MAX_RECENT_ALERTS, currentUnread + incoming.length);
+  void saveStorageJson(RECENT_ALERTS_STORAGE_KEY, {
+    recentAlerts: nextAlerts,
+    unreadAlertCount: nextUnread,
+  });
+  return { recentAlerts: nextAlerts, unreadAlertCount: nextUnread };
 }
 
 function readRuleTelemetryValue(
@@ -189,8 +215,14 @@ interface DashboardStore {
   prefsHydrated: boolean;
   logFilter: LogFilter;
   relayReason: string | null;
+  simManualRelayOverride: boolean;
+  unreadAlertCount: number;
+  checkedLogIds: string[];
   hydratePrefs: () => Promise<void>;
   setLogFilter: (filter: LogFilter) => void;
+  markAllAlertsRead: () => void;
+  clearRecentAlerts: () => void;
+  toggleLogChecked: (logId: string) => void;
   initRealtime: (params: {
     wsUrl: string;
     username: string;
@@ -257,34 +289,59 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   prefsHydrated: false,
   logFilter: 'ALL',
   relayReason: null,
+  simManualRelayOverride: false,
+  unreadAlertCount: 0,
+  checkedLogIds: [],
 
   hydratePrefs: async () => {
     try {
-      const raw = await AsyncStorage.getItem(UI_PREFS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedUiPrefs>;
+      const [prefsRaw, alertsRaw, checkedRaw] = await Promise.all([
+        AsyncStorage.getItem(UI_PREFS_STORAGE_KEY),
+        AsyncStorage.getItem(RECENT_ALERTS_STORAGE_KEY),
+        AsyncStorage.getItem(CHECKED_LOGS_STORAGE_KEY),
+      ]);
+
+      const patch: Partial<DashboardStore> = { prefsHydrated: true };
+
+      if (prefsRaw) {
+        const parsed = JSON.parse(prefsRaw) as Partial<PersistedUiPrefs>;
         const nextMode: DataSourceMode =
           parsed.dataSourceMode === 'SIMULATION' ||
           parsed.dataSourceMode === 'AUTO' ||
           parsed.dataSourceMode === 'LIVE_ONLY'
             ? parsed.dataSourceMode
             : 'LIVE_ONLY';
-        const nextAutoSpikes =
+        patch.dataSourceMode = nextMode;
+        patch.telemetrySource = nextMode === 'SIMULATION' ? 'SIMULATED' : 'POSTGRES_SNAPSHOT';
+        patch.autoSpikesEnabled =
           typeof parsed.autoSpikesEnabled === 'boolean' ? parsed.autoSpikesEnabled : true;
-        const nextFilter: LogFilter =
+        patch.logFilter =
           parsed.logFilter === 'SECURITY' || parsed.logFilter === 'CONTROL'
             ? parsed.logFilter
             : 'ALL';
-
-        set({
-          dataSourceMode: nextMode,
-          telemetrySource: nextMode === 'SIMULATION' ? 'SIMULATED' : 'POSTGRES_SNAPSHOT',
-          autoSpikesEnabled: nextAutoSpikes,
-          logFilter: nextFilter,
-          prefsHydrated: true,
-        });
-        return;
       }
+
+      if (alertsRaw) {
+        const parsedAlerts = JSON.parse(alertsRaw) as Partial<PersistedRecentAlerts>;
+        if (Array.isArray(parsedAlerts.recentAlerts)) {
+          patch.recentAlerts = parsedAlerts.recentAlerts.slice(0, MAX_RECENT_ALERTS);
+        }
+        if (typeof parsedAlerts.unreadAlertCount === 'number') {
+          patch.unreadAlertCount = Math.max(0, parsedAlerts.unreadAlertCount);
+        }
+      }
+
+      if (checkedRaw) {
+        const parsedChecked = JSON.parse(checkedRaw) as unknown;
+        if (Array.isArray(parsedChecked)) {
+          patch.checkedLogIds = parsedChecked
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, MAX_CHECKED_LOGS);
+        }
+      }
+
+      set(patch);
+      return;
     } catch {
       // Dùng mặc định nếu đọc AsyncStorage lỗi
     }
@@ -294,7 +351,33 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   setLogFilter: (logFilter) => {
     set({ logFilter });
     const { dataSourceMode, autoSpikesEnabled } = get();
-    void saveUiPrefs({ dataSourceMode, autoSpikesEnabled, logFilter });
+    void saveStorageJson(UI_PREFS_STORAGE_KEY, { dataSourceMode, autoSpikesEnabled, logFilter });
+  },
+
+  markAllAlertsRead: () => {
+    set({ unreadAlertCount: 0 });
+    void saveStorageJson(RECENT_ALERTS_STORAGE_KEY, {
+      recentAlerts: get().recentAlerts,
+      unreadAlertCount: 0,
+    });
+  },
+
+  clearRecentAlerts: () => {
+    set({ recentAlerts: [], unreadAlertCount: 0 });
+    void saveStorageJson(RECENT_ALERTS_STORAGE_KEY, {
+      recentAlerts: [],
+      unreadAlertCount: 0,
+    });
+  },
+
+  toggleLogChecked: (logId) => {
+    const current = get().checkedLogIds;
+    const exists = current.includes(logId);
+    const next = exists
+      ? current.filter((id) => id !== logId)
+      : [logId, ...current].slice(0, MAX_CHECKED_LOGS);
+    set({ checkedLogIds: next });
+    void saveStorageJson(CHECKED_LOGS_STORAGE_KEY, next);
   },
 
   initRealtime: async ({ wsUrl, username, password, deviceCode }) => {
@@ -400,7 +483,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
           createdAt: nowIso,
         };
         set((s) => ({
-          recentAlerts: [entry, ...s.recentAlerts].slice(0, 20),
+          ...appendPersistedAlerts(s.recentAlerts, [entry], s.unreadAlertCount),
           toastAlert: entry,
         }));
         void notifyIncomingMqttAlert({
@@ -509,6 +592,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
           dataSourceMode: mode,
           activeSpike: null,
           relayReason: null,
+          simManualRelayOverride: false,
           telemetrySource: s.device.isOnline ? 'LIVE_MQTT' : 'POSTGRES_SNAPSHOT',
         };
       }
@@ -517,7 +601,11 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     });
 
     const { autoSpikesEnabled, logFilter } = get();
-    void saveUiPrefs({ dataSourceMode: mode, autoSpikesEnabled, logFilter });
+    void saveStorageJson(UI_PREFS_STORAGE_KEY, {
+      dataSourceMode: mode,
+      autoSpikesEnabled,
+      logFilter,
+    });
 
     if (mode === 'LIVE_ONLY') {
       void get().refreshLatest(get().device.deviceCode);
@@ -530,7 +618,11 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       activeSpike: enabled ? s.activeSpike : null,
     }));
     const { dataSourceMode, logFilter } = get();
-    void saveUiPrefs({ dataSourceMode, autoSpikesEnabled: enabled, logFilter });
+    void saveStorageJson(UI_PREFS_STORAGE_KEY, {
+      dataSourceMode,
+      autoSpikesEnabled: enabled,
+      logFilter,
+    });
   },
 
   stepSimulation: () => {
@@ -562,14 +654,20 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
 
     const intrusionActive =
       (result.telemetry.door1Open || result.telemetry.door2Open) && state.device.securityArmed;
-    let simRelayState = intrusionActive ? true : result.relayState;
+    let simRelayState = intrusionActive
+      ? true
+      : state.simManualRelayOverride
+        ? state.device.relayState
+        : result.relayState;
     let simRelayReason: string | null = intrusionActive
       ? 'Còi/Đèn báo động xâm nhập (Mô phỏng)'
-      : result.telemetry.soilMoisture < 30 && result.relayState
-        ? 'Bơm tưới tự động (Đất < 30%)'
-        : result.relayState
-          ? state.relayReason
-          : null;
+      : state.simManualRelayOverride
+        ? state.relayReason || 'Điều khiển thủ công [Mô phỏng]'
+        : result.telemetry.soilMoisture < 30 && result.relayState
+          ? 'Bơm tưới tự động (Đất < 30%)'
+          : result.relayState
+            ? state.relayReason
+            : null;
 
     const ruleEval = evaluateLocalSimulationRules({
       telemetry: result.telemetry,
@@ -578,7 +676,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       relayReason: simRelayReason,
     });
 
-    if (!intrusionActive) {
+    if (!intrusionActive && !state.simManualRelayOverride) {
       simRelayState = ruleEval.nextRelayState;
       simRelayReason = ruleEval.nextRelayReason;
     }
@@ -600,10 +698,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         ...s.device,
         relayState: simRelayState,
       },
-      recentAlerts:
-        incomingAlerts.length > 0
-          ? [...incomingAlerts, ...s.recentAlerts].slice(0, 20)
-          : s.recentAlerts,
+      ...appendPersistedAlerts(s.recentAlerts, incomingAlerts, s.unreadAlertCount),
       toastAlert: leadAlert ?? s.toastAlert,
     }));
 
@@ -646,9 +741,9 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       liveHistory: appendHistoryPoint(warmupHistory, toHistoryPoint(result.telemetry, 'spike')),
       device: {
         ...s.device,
-        relayState: result.relayState,
+        relayState: s.simManualRelayOverride ? s.device.relayState : result.relayState,
       },
-      recentAlerts: [manualAlert, ...s.recentAlerts].slice(0, 20),
+      ...appendPersistedAlerts(s.recentAlerts, [manualAlert], s.unreadAlertCount),
       toastAlert: manualAlert,
     }));
 
@@ -692,9 +787,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         set((prev) => ({
           device: { ...prev.device, relayState: evalRes.nextRelayState },
           relayReason: evalRes.nextRelayReason,
-          recentAlerts: evalRes.alerts[0]
-            ? [evalRes.alerts[0], ...prev.recentAlerts].slice(0, 20)
-            : prev.recentAlerts,
+          ...appendPersistedAlerts(prev.recentAlerts, evalRes.alerts, prev.unreadAlertCount),
           toastAlert: evalRes.alerts[0] ?? prev.toastAlert,
         }));
         if (evalRes.alerts[0]) {
@@ -724,9 +817,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         set((prev) => ({
           device: { ...prev.device, relayState: evalRes.nextRelayState },
           relayReason: evalRes.nextRelayReason,
-          recentAlerts: evalRes.alerts[0]
-            ? [evalRes.alerts[0], ...prev.recentAlerts].slice(0, 20)
-            : prev.recentAlerts,
+          ...appendPersistedAlerts(prev.recentAlerts, evalRes.alerts, prev.unreadAlertCount),
           toastAlert: evalRes.alerts[0] ?? prev.toastAlert,
         }));
         if (evalRes.alerts[0]) {
@@ -748,9 +839,10 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   toggleRelay: async (nextState) => {
     const state = get();
     const deviceCode = state.device.deviceCode;
-    if (state.dataSourceMode === 'SIMULATION') {
+    if (state.telemetrySource === 'SIMULATED' || state.dataSourceMode === 'SIMULATION') {
       set((s) => ({
         device: { ...s.device, relayState: nextState },
+        simManualRelayOverride: nextState,
         relayReason: nextState ? 'Điều khiển thủ công [Mô phỏng]' : null,
       }));
       return;
@@ -783,19 +875,17 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   toggleSecurityArmed: async (nextArmed) => {
     const state = get();
     const deviceCode = state.device.deviceCode;
-    if (state.dataSourceMode === 'SIMULATION') {
+    if (state.telemetrySource === 'SIMULATED' || state.dataSourceMode === 'SIMULATION') {
+      const clearIntrusion =
+        !nextArmed && Boolean(state.telemetry?.door1Open || state.telemetry?.door2Open);
       set((s) => ({
         device: {
           ...s.device,
           securityArmed: nextArmed,
-          relayState: !nextArmed && (s.telemetry?.door1Open || s.telemetry?.door2Open)
-            ? false
-            : s.device.relayState,
+          relayState: clearIntrusion ? false : s.device.relayState,
         },
-        relayReason:
-          !nextArmed && (state.telemetry?.door1Open || state.telemetry?.door2Open)
-            ? null
-            : s.relayReason,
+        simManualRelayOverride: clearIntrusion ? false : s.simManualRelayOverride,
+        relayReason: clearIntrusion ? null : s.relayReason,
       }));
       return;
     }
@@ -857,9 +947,9 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       relayReason: triggeredIntrusion
         ? 'Còi/Đèn báo động xâm nhập (Mô phỏng)'
         : s.relayReason,
-      recentAlerts: intrusionAlert
-        ? [intrusionAlert, ...s.recentAlerts].slice(0, 20)
-        : s.recentAlerts,
+      ...(intrusionAlert
+        ? appendPersistedAlerts(s.recentAlerts, [intrusionAlert], s.unreadAlertCount)
+        : {}),
       toastAlert: intrusionAlert ?? s.toastAlert,
     }));
 
@@ -877,6 +967,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
           relayState: false,
           securityArmed: false,
         },
+        simManualRelayOverride: false,
         relayReason: null,
         toastAlert: null,
       }));
@@ -912,7 +1003,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
 
   pushLiveAlert: (alert) => {
     set((s) => ({
-      recentAlerts: [alert, ...s.recentAlerts].slice(0, 20),
+      ...appendPersistedAlerts(s.recentAlerts, [alert], s.unreadAlertCount),
       toastAlert: alert,
     }));
   },
