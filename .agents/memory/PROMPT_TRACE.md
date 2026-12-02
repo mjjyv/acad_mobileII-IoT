@@ -248,3 +248,11 @@
 4. **Ràng buộc bất biến:** Chế độ `AUTO` tuyệt đối không ghi đè dữ liệu thật khi ESP32 Wokwi đang gửi MQTT live; màu nền vùng giữ bảng trung tính ấm `editorial-taste-ui`, không dùng màu gắt hoặc tràn khung ở `390x844`.
 5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` exit `0`; test trực tiếp `1366x860` và `390x844` trên `http://localhost:8081/` với `0` lỗi console, kiểm chứng đủ hover Nhóm 3/5, Random Walk, Đột biến ngẫu nhiên và responsive mobile.
 6. **Quyết định xử lý:** Đã phát hiện và xử lý hai điểm tinh chỉnh khi QA trình duyệt (nâng `zIndex` lưới thẻ Nhóm 3 trên khối Relay để không che đáy popup hover `Nhiệt độ`, và xếp dọc thanh `SimulationControlBar` trên `< 920px` tránh tràn `390px`) trước khi push GitHub.
+
+---
+
+## [TRACE-22] 2026-12-02 — Fix nâng cấp Expo SDK 54 (`ERESOLVE @types/react`) để chạy Expo Go iOS/Android
+
+1. **Mục tiêu gốc:** Xử lý lỗi xung đột `npm ERESOLVE` ghi trong `references/LOG/expo-01.txt` khi nâng cấp `mobile/` từ Expo SDK 52 lên SDK 54 để tương thích với Expo Go mới nhất trên iOS/Android qua `npx expo start --tunnel`.
+2. **Nguyên nhân & Giải pháp:** `npx expo install --fix` đã nâng các `dependencies` sang `react@19.1.0` & `react-native@0.81.5`, nhưng `devDependencies` trong `mobile/package.json` vẫn giữ `@types/react@~18.3.12`, gây xung đột peer dependency với `react-native@0.81.5` (`peerOptional @types/react@"^19.1.0"`). Đã cập nhật `"@types/react": "~19.1.10"`, chạy `npm install`, `npx expo install --check`, `npx expo config --type public` và `npx tsc --noEmit`.
+3. **Nghiệm thu:** `Dependencies are up to date`, `expo-config OK`, `tsc OK` (exit `0`).
