@@ -8,17 +8,19 @@
 #include <Adafruit_SSD1306.h>
 #include <DHT.h>
 #include <Keypad.h>
+#include <esp_task_wdt.h>
+#include <esp_idf_version.h>
 
 // ============================================================================
-// CẤU HÌNH MẠNG WI-FI & HIVEMQ CLOUD BROKER (Hướng 1: MQTTS TLS cổng 8883)
+// CẤU HÌNH MẠNG WI-FI & EMQX CLOUD SERVERLESS (Hướng 1: MQTTS TLS cổng 8883)
 // ============================================================================
 const char* WIFI_SSID     = "Wokwi-GUEST";
 const char* WIFI_PASSWORD = "";
-const char* MQTT_BROKER   = "your-cluster.s1.eu.hivemq.cloud"; // Điền Cluster URL HiveMQ Cloud thật
-const int   MQTT_PORT     = 8883;                              // Cổng MQTTS TLS bắt buộc trên HiveMQ Cloud
+const char* MQTT_BROKER   = "yfdc22a2.ala.asia-southeast1.emqxsl.com"; // EMQX Cloud Serverless Host
+const int   MQTT_PORT     = 8883;                                       // Cổng MQTTS TLS bắt buộc
 const char* DEVICE_CODE   = "ESP32_SH_01";
 const char* MQTT_USER     = "esp32_sh_01";
-const char* MQTT_PASS     = "esp32_secret_password";
+const char* MQTT_PASS     = "REPLACE_WITH_EMQX_ESP32_PASSWORD";         // Điền mật khẩu đã tạo trên EMQX Auth
 
 // Tùy chọn: Bật (1) nếu muốn test mở cửa cục bộ với PIN "2580" khi Broker chưa online
 #define ENABLE_OFFLINE_PIN_FALLBACK 0
@@ -437,9 +439,11 @@ void TaskCloudSync(void* pvParameters) {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-  // Kích hoạt TLS cho HiveMQ Cloud Serverless (:8883)
-  // Có thể thay bằng espClient.setCACert(HIVEMQ_ROOT_CA) khi triển khai kiểm tra chứng chỉ chặt
+  // Kích hoạt TLS cho EMQX Cloud Serverless (:8883) + nới timeout handshake trên mô phỏng Wokwi
+  // Có thể thay bằng espClient.setCACert(EMQX_ROOT_CA) để kiểm tra chứng chỉ chặt chẽ
   espClient.setInsecure();
+  espClient.setHandshakeTimeout(30);
+  espClient.setTimeout(15);
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(512);
@@ -470,7 +474,7 @@ void TaskCloudSync(void* pvParameters) {
     }
 
     if (wifiOk) {
-      if (!mqtt.connected() && now - lastMqttAttempt >= 3000) {
+      if (!mqtt.connected() && now - lastMqttAttempt >= 4000) {
         lastMqttAttempt = now;
         String statusTopic = String("smarthome/") + DEVICE_CODE + "/status";
         Serial.printf("[MQTT] Connecting to %s:%d...\n", MQTT_BROKER, MQTT_PORT);
@@ -488,7 +492,10 @@ void TaskCloudSync(void* pvParameters) {
             xSemaphoreGive(xSensorMutex);
           }
         } else {
-          Serial.printf("[MQTT] Connect failed, rc=%d\n", mqtt.state());
+          char errBuf[128] = {0};
+          int tlsErr = espClient.lastError(errBuf, sizeof(errBuf));
+          Serial.printf("[MQTT] Connect failed, rc=%d (tlsErr=%d: %s)\n",
+                        mqtt.state(), tlsErr, errBuf[0] ? errBuf : "none");
         }
       }
       mqtt.loop();
@@ -620,6 +627,18 @@ void setup() {
   xSensorMutex = xSemaphoreCreateMutex();
   xAlertQueue  = xQueueCreate(10, sizeof(AlertEvent));
   xPinQueue    = xQueueCreate(5, sizeof(PinVerifyReq));
+
+  // Tránh Task Watchdog (IDLE0) reset ESP32 khi mbedTLS bắt tay TLS trên Wokwi WebAssembly (>5s)
+#if ESP_IDF_VERSION_MAJOR >= 5
+  esp_task_wdt_config_t twdt_config = {
+    .timeout_ms = 30000,
+    .idle_core_mask = 0,
+    .trigger_panic = false
+  };
+  esp_task_wdt_reconfigure(&twdt_config);
+#else
+  esp_task_wdt_init(30, false);
+#endif
 
   xTaskCreatePinnedToCore(TaskFastIO,    "FastIO",    4096,  NULL, 3, NULL, 1);
   xTaskCreatePinnedToCore(TaskSensors,   "Sensors",   4096,  NULL, 2, NULL, 1);

@@ -1,6 +1,6 @@
 # PROJECT_CORE — Nhận thức Cốt lõi Dự án (Living Core Awareness)
 
-> **Cập nhật lần cuối:** 2026-12-01 | **Trạng thái:** Phase 0 & Phase 1 hoàn tất; Tài liệu đồng bộ sang **Hướng 1 (Cloud Miễn phí Toàn phần)**; Chuẩn bị triển khai **Phase 2 (`server/`)** & **Phase 3 (`mobile/`)**.
+> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0 & Phase 1 hoàn tất (đã fix `task_wdt` TLS Wokwi & chốt EMQX Cloud Serverless `yfdc22a2`); chờ tạo 3 tài khoản + ACL trên EMQX Cloud để thông luồng Wokwi và bước sang **Phase 2 (`server/`)**.
 
 ---
 
@@ -10,7 +10,7 @@
 - **Học phần:** Lập trình Di động 2 — **Đồ án SmartHome IoT (100% Mô phỏng Wokwi)**
 - **Chuẩn đánh giá bất biến (`references/phieu-cham.md`):**
   - **A. Ứng dụng Di động (`mobile/` — React Native TypeScript):** **60% (`6,0` điểm)**
-  - **B. Server / MQTT Broker (`server/` — HiveMQ Cloud + Node.js/TS):** **20% (`2,0` điểm)**
+  - **B. Server / MQTT Broker (`server/` — EMQX Cloud Serverless + Node.js/TS):** **20% (`2,0` điểm)**
   - **C. Thiết bị biên (`firmware/` — ESP32 Wokwi):** **20% (`2,0` điểm)**
   - **Đầu ra bắt buộc:** 06 đường dẫn Public (Source React Native, Source/Config Broker & Backend, Source ESP32 & Wokwi Link, Báo cáo PDF/Word, Slide thuyết trình, Video demo).
 
@@ -18,15 +18,15 @@
 
 ## 2. Kiến trúc Chuẩn Hiện hành — Hướng 1 (Fully Managed Free Cloud)
 
-Dự án vận hành theo mô hình **Contract-First Hybrid (MQTT TLS + HTTPS REST API + FCM)**:
+Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HTTPS REST API + FCM)**:
 
 | Thành phần | Nền tảng / Công nghệ | Giao thức & Cổng | Ghi chú Ràng buộc |
 | :--- | :--- | :--- | :--- |
-| **Edge Simulator (`firmware/`)** | Wokwi Web (`board-esp32-devkit-c-v4`), FreeRTOS Dual-Core, `PubSubClient`, `ArduinoJson` v7 | Wi-Fi `Wokwi-GUEST` $\rightarrow$ **MQTTS TLS `:8883`** (`WiFiClientSecure`) | Stack `TaskCloudSync` $\ge 16384$ bytes cho mbedTLS; 3 biến trở bắt buộc dùng **ADC1** (`32, 34, 35`); OLED dùng `board-ssd1306`; Keypad 4x4 nối 7 chân `R1..R4`, `C1..C3` bỏ trống `C4`. |
-| **MQTT Broker** | **HiveMQ Cloud Serverless (Free)** | **MQTTS `:8883`** (ESP32/Backend), **WSS `:8884`** (React Native) | Bắt buộc TLS; phân tách 3 tài khoản trong *Access Management* (`esp32_sh_01`, `homeowner_01`, `backend_service`). |
+| **Edge Simulator (`firmware/`)** | Wokwi Web (`board-esp32-devkit-c-v4`), FreeRTOS Dual-Core, `PubSubClient`, `ArduinoJson` v7 | Wi-Fi `Wokwi-GUEST` $\rightarrow$ **MQTTS TLS `:8883`** (`WiFiClientSecure`) | Stack `TaskCloudSync` $\ge 16384$ bytes + `esp_task_wdt` `30s` (`idle_core_mask = 0`) + `setHandshakeTimeout(30)` để chống WDT reset khi bắt tay TLS trên Wokwi; 3 biến trở bắt buộc dùng **ADC1** (`32, 34, 35`); OLED dùng `board-ssd1306`; Keypad 4x4 nối 7 chân `R1..R4`, `C1..C3` bỏ trống `C4`. |
+| **MQTT Broker** | **EMQX Cloud Serverless v5** (`brokerbro`: `yfdc22a2.ala.asia-southeast1.emqxsl.com`) | **MQTTS `:8883`** (ESP32/Backend), **WSS `:8084` (`/mqtt`)** (React Native) | Chuyển từ HiveMQ Cloud sang EMQX Cloud do HiveMQ ngừng cấp gói Serverless Free. Cần tạo 3 user trong *Authentication* và thêm rule *Allow* + fallback `Deny` (`smarthome/#`) trong *Default Authorization* (mặc định là Blacklist mode). |
 | **Cloud Backend (`server/`)** | Node.js v20+ / TypeScript, Express/Fastify, Prisma, Zod, BullMQ, `firebase-admin` trên **Render** | HTTPS REST API + Swagger `/api-docs` + `GET /health` | Render Free chỉ mở HTTP/HTTPS (không chạy raw TCP Mosquitto `:1883`) và ngủ đông sau 15 phút không request $\rightarrow$ cần ping `/health` mỗi 10 phút. |
 | **Database & Queue** | **Neon / Supabase** (PostgreSQL 16) + **Upstash** (Redis) | `postgresql://...?sslmode=require`, `rediss://...` | 6 bảng ERD (`USERS`, `DEVICES`, `SENSOR_LOGS` có index `(device_id, recorded_at DESC)`, `ACCESS_LOGS`, `AUTOMATION_RULES`, `USER_FCM_TOKENS`). |
-| **Mobile App (`mobile/`)** | **React Native (TypeScript)** — Clean Architecture + MVVM (Expo Go / CLI) | MQTT over **WSS `:8884`**, HTTPS REST (`axios`), **FCM + Notifee** | `setBackgroundMessageHandler` ở top-level `index.js`; `zod.safeParse()` cho payload MQTT & validation input; auto-reconnect exponential backoff. |
+| **Mobile App (`mobile/`)** | **React Native (TypeScript)** — Clean Architecture + MVVM (Expo Go / CLI) | MQTT over **WSS `:8084`**, HTTPS REST (`axios`), **FCM + Notifee** | `setBackgroundMessageHandler` ở top-level `index.js`; `zod.safeParse()` cho payload MQTT & validation input; auto-reconnect exponential backoff. |
 
 *(Lưu ý: `docker-compose.yml` tại gốc repo được giữ lại chỉ làm phương án dự phòng chạy cục bộ theo Hướng 2/3, không phải hạ tầng chính của Hướng 1).*
 
@@ -47,7 +47,7 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (MQTT TLS + HTTPS RE
 
 ### Giới hạn Môi trường Phát triển (Debian 13 Trixie Xfce)
 - **Đã có sẵn:** `git 2.47.3`, `node v22.23.4`, `npm 10.9.9`, `python3 3.13.5`, `curl`, `openssl 3.5.7`.
-- **Chưa cài:** `docker`, `java`, `adb` $\rightarrow$ **Ưu tiên phương án nhẹ:** dùng `mosquitto-clients` (`mosquitto_pub`/`mosquitto_sub`) để test TLS HiveMQ Cloud từ terminal và dùng **Expo Go** trên điện thoại thật (hoặc cài `openjdk-17-jdk` + `adb` nếu build APK).
+- **Chưa cài:** `docker`, `java`, `adb` $\rightarrow$ **Ưu tiên phương án nhẹ:** dùng `mosquitto-clients` (`mosquitto_pub`/`mosquitto_sub`) để test TLS EMQX Cloud từ terminal và dùng **Expo Go** trên điện thoại thật (hoặc cài `openjdk-17-jdk` + `adb` nếu build APK).
 
 ---
 
@@ -55,8 +55,8 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (MQTT TLS + HTTPS RE
 
 | Phase | Phạm vi | Trạng thái | Ghi chú |
 | :---: | :--- | :---: | :--- |
-| **Phase 0** | Monorepo Scaffolding (`.gitignore`, `.env.example`, `docker-compose.yml`, thư mục gốc) | **Hoàn tất** | Đã đồng bộ chú thích Hướng 1. |
-| **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Hoàn tất (TLS Ready)** | Đã nâng cấp `WiFiClientSecure` + `:8883` + stack `16384`. Chờ nạp URL HiveMQ Cloud thật để test Wokwi Web. |
-| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Chờ triển khai** | Phụ thuộc thông tin Cluster HiveMQ Cloud, Neon/Supabase, Upstash, Firebase Admin. |
-| **Phase 3** | Mobile App (`mobile/`: React Native TypeScript, Clean Arch + MVVM, WSS `:8884`, FCM + Notifee) | **Chờ triển khai** | Có thể phát triển song song với Wokwi ngay sau khi có HiveMQ Cloud (test qua MQTTX). |
-| **Phase 4–5** | Tài liệu, Slide, Video & Kiểm thử E2E (`TC-01..TC-08`) | **Tài liệu `/docs` đã sẵn sàng** | Cần cập nhật 06 URL Public sau khi hoàn tất code & deploy. |
+| **Phase 0** | Monorepo Scaffolding (`.gitignore`, `.env.example`, `docker-compose.yml`, thư mục gốc) | **Hoàn tất** | Đã cập nhật địa chỉ EMQX Cloud Serverless. |
+| **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Hoàn tất (TLS + WDT Fixed)** | Đã fix lỗi `task_wdt` (`IDLE0`) khi bắt tay TLS trên Wokwi. Chờ tạo user `esp32_sh_01` trên EMQX Cloud & dán `MQTT_PASS` thật lên Wokwi Web. |
+| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Chờ triển khai** | Phụ thuộc Credentials EMQX Cloud, DB Neon/Supabase, Upstash Redis, Firebase Admin. |
+| **Phase 3** | Mobile App (`mobile/`: React Native TypeScript, Clean Arch + MVVM, WSS `:8084`, FCM + Notifee) | **Chờ triển khai** | Có thể phát triển song song ngay khi tạo xong user `homeowner_01` trên EMQX Cloud. |
+| **Phase 4–5** | Tài liệu, Slide, Video & Kiểm thử E2E (`TC-01..TC-08`) | **Tài liệu `/docs` đã đồng bộ v2.2** | Cần cập nhật 06 URL Public sau khi hoàn tất code & deploy. |

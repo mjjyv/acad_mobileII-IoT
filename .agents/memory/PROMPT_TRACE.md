@@ -43,4 +43,18 @@
 - **Conflict / Quality Check:**
   - Bảo toàn tuyệt đối các tệp cũ trong `references/` (`GUIDE.md` giữ nguyên, viết mới `GUIDE.v2.md`).
   - Chủ động phát hiện rủi ro tràn stack FreeRTOS khi chuyển `PubSubClient` từ `WiFiClient` sang `WiFiClientSecure` (`8192` $\rightarrow$ `16384` bytes).
-- **Outcome:** Đã hoàn tất thiết lập Agent OS (`AGENTS.md`, `.agents/memory/*`, `.agents/skills/*`), tạo mới `references/GUIDE.v2.md` (giữ nguyên `references/GUIDE.md`), chuyển đổi toàn bộ `README.md` + `docs/00..06` + `firmware/sketch.ino` (`WiFiClientSecure` `:8883`, stack `16384B`) + `.env.example` + `docker-compose.yml` sang **Hướng 1**, kiểm tra 0 link gãy / 0 secret rò rỉ và đồng bộ lên GitHub `origin/main`.
+- **Outcome:** Đã hoàn tất thiết lập Agent OS (`AGENTS.md`, `.agents/memory/*`, `.agents/skills/*`), tạo mới `references/GUIDE.v2.md` (giữ nguyên `references/GUIDE.md`), chuyển đổi toàn bộ `README.md` + `docs/00..06` + `firmware/sketch.ino` (`WiFiClientSecure` `:8883`, stack `16384B`) + `.env.example` + `docker-compose.yml` sang **Hướng 1**, kiểm tra 0 link gãy / 0 secret rò rỉ và đồng bộ lên GitHub `origin/main` (commit `cf91c8a`).
+
+---
+
+## [TRACE-05] 2026-12-02 — Chuyển Broker sang EMQX Cloud Serverless & Khắc phục `task_wdt` Wokwi
+- **Raw Prompt:** *"Phương án 1 — Chuyển Broker sang EMQX Cloud Serverless, chạy https://cloud-intl.emqx.com/console/deployments?type=broker và check - Check @[references/log-run-wokwi-01.md] - Hoàn thiện Giai đoạn 1 (Bài Lab 1)"*
+- **Formatted Spec:**
+  - *Mục tiêu 1:* Kiểm tra thực tế EMQX Cloud Console (`yfdc22a2` / `brokerbro`) xác minh Host, Port MQTTS/WSS, CA, trạng thái Authentication & Authorization (ACL).
+  - *Mục tiêu 2:* Phân tích lỗi reboot trong `references/log-run-wokwi-01.md` và sửa triệt để trong `firmware/sketch.ino`.
+  - *Mục tiêu 3:* Đồng bộ toàn bộ tài liệu (`/docs`, `README.md`, `GUIDE.v2.md`, `.env.example`, `.agents/*`) sang **EMQX Cloud Serverless** (`MQTTS :8883` / `WSS :8084`), giữ bí mật tuyệt đối password và push GitHub.
+- **Conflict / Quality Check:**
+  - Phát hiện HiveMQ Cloud Serverless Free đã ngừng cấp mới (`app.hivemq.com` chỉ còn Docker self-managed Lab hoặc Starter `$249/mo`), xác nhận chuyển sang **EMQX Cloud Serverless** (`Spend Limit: $0.00`, `yfdc22a2.ala.asia-southeast1.emqxsl.com:8883` & `:8084`).
+  - Phát hiện `EMQX Authorization` mặc định bật `Blacklist mode` (cho phép mọi request chưa có rule), cần hướng dẫn tạo rule `Allow` theo Username kèm rule `Deny` fallback `smarthome/#`.
+  - Phát hiện nguyên nhân `E (9802) task_wdt: IDLE0 (CPU 0)` trong `log-run-wokwi-01.md`: phép toán TLS handshake `mbedTLS` trên Wokwi WebAssembly chiếm Core 0 quá 5s khiến TWDT panic.
+- **Outcome:** Đã fix `esp_task_wdt` 30s (`idle_core_mask = 0`) + `setHandshakeTimeout(30)` + `lastError` trong `firmware/sketch.ino`, đồng bộ `docs/` (`v2.2`), `README.md`, `GUIDE.v2.md`, `.env.example`, `.agents/memory/*` sang EMQX Cloud Serverless và push lên GitHub.

@@ -39,7 +39,7 @@ Mọi mã định danh `type` dưới đây tuân thủ đặc tả từ điển
 | **GPIO 13, 14, 16, 17** | `KEYPAD_ROWS` | `keypad:R1..R4` | Matrix Scan | 4 chân hàng bàn phím |
 | **GPIO 33, 4, 5** | `KEYPAD_COLS` | `keypad:C1..C3` | Matrix Scan | 3 chân cột bàn phím (`keypad:C4` để trống) |
 
-> [!IMPORTANT] **Quy tắc bắt buộc về ADC1 khi dùng Wi-Fi:** Khi ESP32 bật Wi-Fi (`Wokwi-GUEST`) để kết nối HiveMQ Cloud, bộ **ADC2** (`GPIO 0, 2, 4, 12–15, 25–27`) bị driver Wi-Fi chiếm dụng và không đọc được tín hiệu Analog. Toàn bộ biến trở giả lập cảm biến Analog bắt buộc phải đấu vào **ADC1** (`GPIO 32, 34, 35`).
+> [!IMPORTANT] **Quy tắc bắt buộc về ADC1 khi dùng Wi-Fi:** Khi ESP32 bật Wi-Fi (`Wokwi-GUEST`) để kết nối EMQX Cloud, bộ **ADC2** (`GPIO 0, 2, 4, 12–15, 25–27`) bị driver Wi-Fi chiếm dụng và không đọc được tín hiệu Analog. Toàn bộ biến trở giả lập cảm biến Analog bắt buộc phải đấu vào **ADC1** (`GPIO 32, 34, 35`).
 
 > [!WARNING] **Tránh xung đột chân Strapping:** Không nối công tắc kéo mức cao cố định vào `GPIO 0`, `GPIO 2`, `GPIO 12`, `GPIO 15`. `GPIO 4` và `GPIO 5` dùng làm chân quét cột Keypad (`C2`, `C3`) nên không giữ mức cố định khi boot.
 
@@ -50,7 +50,7 @@ Mọi mã định danh `type` dưới đây tuân thủ đặc tả từ điển
 1. **Giai đoạn 1 – GPIO & ADC1 (Lab 1):** Điều khiển đóng/ngắt `wokwi-relay-module` (`GPIO 23`) và đọc giá trị 12-bit từ 3 kênh `ADC1` (`GPIO 32, 34, 35`).
 2. **Giai đoạn 2 – Cảm biến số & Lọc nhiễu (Lab 2):** Tích hợp thư viện `DHT.h` (`GPIO 26`, chu kỳ $2000\text{ ms}$) kèm kiểm tra `isnan()`, kết hợp đo khoảng cách `HC-SR04` (`GPIO 19/18`).
 3. **Giai đoạn 3 – OLED I2C & Keypad tại chỗ (Lab 3):** Hiển thị thông số lên `board-ssd1306` (`0x3C`), tích hợp quét phím `Keypad` không nghẽn và che dấu `*` khi nhập PIN.
-4. **Giai đoạn 4 – FreeRTOS Dual-Core & MQTTS TLS (Lab 4):** Tách toàn bộ ngoại vi vào 3 Task trên Core 1, đưa `TaskCloudSync` dùng `WiFiClientSecure` + `PubSubClient` lên Core 0 (stack `16384` bytes), đồng bộ an toàn qua `xSensorMutex`, `xAlertQueue` và `xPinQueue`.
+4. **Giai đoạn 4 – FreeRTOS Dual-Core & MQTTS TLS (Lab 4):** Tách toàn bộ ngoại vi vào 3 Task trên Core 1, đưa `TaskCloudSync` dùng `WiFiClientSecure` + `PubSubClient` lên Core 0 (stack `16384` bytes + cấu hình `esp_task_wdt` 30s tránh Watchdog reset khi chạy TLS trên Wokwi), đồng bộ an toàn qua `xSensorMutex`, `xAlertQueue` và `xPinQueue`.
 
 ---
 
@@ -70,7 +70,7 @@ flowchart TD
         PinQ[("xPinQueue\n(Hàng đợi xác thực PIN)")]
     end
 
-    subgraph Core0["PRO_CPU (Core 0) - Wi-Fi & HiveMQ Cloud MQTTS (:8883)"]
+    subgraph Core0["PRO_CPU (Core 0) - Wi-Fi & EMQX Cloud MQTTS (:8883)"]
         T4["TaskCloudSync (Priority: 2, Stack: 16384B)\nWiFiClientSecure + PubSubClient Auto-Reconnect\nPub Telemetry (5s), Alerts, Keypad Req\nSub cmd/relay, cmd/security, keypad/response"]
     end
 
@@ -98,14 +98,16 @@ flowchart TD
 #include <Adafruit_SSD1306.h>
 #include <DHT.h>
 #include <Keypad.h>
+#include <esp_task_wdt.h>
+#include <esp_idf_version.h>
 
 const char* WIFI_SSID     = "Wokwi-GUEST";
 const char* WIFI_PASSWORD = "";
-const char* MQTT_BROKER   = "your-cluster.s1.eu.hivemq.cloud";
-const int   MQTT_PORT     = 8883; // MQTTS TLS bắt buộc trên HiveMQ Cloud Serverless
+const char* MQTT_BROKER   = "yfdc22a2.ala.asia-southeast1.emqxsl.com";
+const int   MQTT_PORT     = 8883; // MQTTS TLS bắt buộc trên EMQX Cloud Serverless
 const char* DEVICE_CODE   = "ESP32_SH_01";
 const char* MQTT_USER     = "esp32_sh_01";
-const char* MQTT_PASS     = "esp32_secret_password";
+const char* MQTT_PASS     = "REPLACE_WITH_EMQX_ESP32_PASSWORD";
 
 #define PIN_DHT       26
 #define PIN_TRIG      19
@@ -132,19 +134,22 @@ void TaskCloudSync(void* pvParameters) {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-  // Kích hoạt TLS cho HiveMQ Cloud Serverless (:8883)
-  espClient.setInsecure(); // Hoặc espClient.setCACert(HIVEMQ_ROOT_CA) cho kiểm tra chứng chỉ chặt
+  // Kích hoạt TLS cho EMQX Cloud Serverless (:8883) + nới timeout handshake trên Wokwi
+  espClient.setInsecure(); // Hoặc espClient.setCACert(EMQX_ROOT_CA) từ emqxsl-ca.crt
+  espClient.setHandshakeTimeout(30);
+  espClient.setTimeout(15);
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(512);
   // ... Loop kết nối, Publish Birth/LWT, Telemetry 5s, Alerts & Keypad
 }
 
-// Lưu ý: TaskCloudSync phải cấp stack 16384 bytes để tránh tràn ngăn xếp mbedTLS khi handshake TLS
+// Lưu ý 1: Nới Task Watchdog 30s (idle_core_mask = 0) trước khi tạo TaskCloudSync để tránh WDT reset IDLE0 khi Wokwi bắt tay TLS
+// Lưu ý 2: TaskCloudSync cấp stack 16384 bytes để tránh tràn ngăn xếp mbedTLS khi handshake TLS
 // xTaskCreatePinnedToCore(TaskCloudSync, "CloudSync", 16384, NULL, 2, NULL, 0);
 ```
 
-> [!NOTE] **Lý do dùng `WiFiClientSecure` + `setInsecure()` + Stack `16384` bytes:** HiveMQ Cloud Serverless chỉ chấp nhận kết nối mã hóa TLS trên cổng `8883` (`MQTTS`). Trên ESP32 trong môi trường mô phỏng Wokwi, `espClient.setInsecure()` cho phép thiết lập phiên TLS mã hóa ngay lập tức mà không cần đồng bộ giờ NTP/nhúng Root CA dài, đồng thời việc nâng stack của `TaskCloudSync` lên `16384` bytes ngăn ngừa triệt để lỗi tràn stack của thư viện `mbedTLS` trong quá trình bắt tay TLS.
+> [!NOTE] **Lý do dùng `WiFiClientSecure` + `setInsecure()` + Stack `16384` bytes + Nới `esp_task_wdt`:** EMQX Cloud Serverless chỉ chấp nhận kết nối mã hóa TLS trên cổng `8883` (`MQTTS`). Trong mô phỏng WebAssembly trên Wokwi, phép toán bắt tay `mbedTLS` trên Core 0 có thể kéo dài quá ngưỡng mặc định 5 giây của `IDLE0` Task Watchdog; do đó bắt buộc phải nới `esp_task_wdt` lên `30s` (`idle_core_mask = 0`, `trigger_panic = false`), đặt `setHandshakeTimeout(30)` và cấp stack `16384` bytes để kết nối TLS ổn định 100%.
 
 > [!NOTE] **Hysteresis & Bảo vệ lệnh tay:** `TaskSensors` chỉ tự động bật Relay khi `soilMoisture < 30%` và tắt khi `soilMoisture >= 45%` nếu `manualRelayOverride == false`, tránh việc ghi đè lệnh bật/tắt Relay từ xa của ứng dụng React Native mỗi chu kỳ 2 giây.
 

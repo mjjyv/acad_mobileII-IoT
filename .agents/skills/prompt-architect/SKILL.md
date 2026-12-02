@@ -18,13 +18,13 @@ Chuyển đổi prompt thô thành cấu trúc 5 mục:
 1. **Mục tiêu gốc (Raw Intent):** Người dùng muốn đạt kết quả gì?
 2. **Đặc tả chuẩn hóa (Formatted Spec):** Hành động cụ thể, đầu vào/đầu ra, file/module đích.
 3. **Phân hệ tác động:** `firmware/`, `server/`, `mobile/`, `docs/`, hay `.agents/`.
-4. **Ràng buộc bất biến:** Khớp `phieu-cham.md` (60/20/20), Hướng 1 (HiveMQ Cloud `8883/8884`, Render HTTPS, Neon, Upstash), FreeRTOS Dual-Core + ADC1, Clean Arch + MVVM + Zod.
+4. **Ràng buộc bất biến:** Khớp `phieu-cham.md` (60/20/20), Hướng 1 (EMQX Cloud Serverless `8883/8084`, Render HTTPS, Neon, Upstash), FreeRTOS Dual-Core + ADC1, Clean Arch + MVVM + Zod.
 5. **Tiêu chí nghiệm thu:** Cách kiểm chứng thành công (test, parity check, build/lint).
 
 ### Bước 2 — Thẩm định Xung đột & Chống Suy giảm Chất lượng
 Kiểm tra nhanh 6 bẫy thường gặp:
-- **Bẫy Hạ tầng:** Đề xuất deploy Mosquitto `:1883` lên Render Free, hoặc để Wokwi kết nối `localhost` $\rightarrow$ *Phản biện & chuyển về HiveMQ Cloud `:8883/:8884`.*
-- **Bẫy Phần cứng ESP32:** Gắn cảm biến Analog vào ADC2 hoặc strapping pin (`0, 2, 12, 15`), dùng `wokwi-ssd1306` cũ, giảm stack TLS dưới `16384`, dùng `delay()` chặn RTOS $\rightarrow$ *Chỉnh về chuẩn `docs/02-hardware-wokwi.md`.*
+- **Bẫy Hạ tầng:** Đề xuất deploy Mosquitto `:1883` lên Render Free, để Wokwi kết nối `localhost`, hoặc quay lại HiveMQ Cloud Serverless (đã ngừng cấp gói Free) $\rightarrow$ *Phản biện & chuyển về EMQX Cloud Serverless `:8883/:8084`.*
+- **Bẫy Phần cứng ESP32:** Gắn cảm biến Analog vào ADC2 hoặc strapping pin (`0, 2, 12, 15`), dùng `wokwi-ssd1306` cũ, giảm stack TLS dưới `16384`, bỏ nới `esp_task_wdt` cho TLS Wokwi, hoặc dùng `delay()` chặn RTOS $\rightarrow$ *Chỉnh về chuẩn `docs/02-hardware-wokwi.md`.*
 - **Bẫy Phiếu chấm:** Chuyển Mobile sang Flutter/Web, bỏ MQTT sang thuần HTTP Polling, bỏ Auth/ACL hoặc bỏ Auto-reconnect/Validation $\rightarrow$ *Cảnh báo mất điểm nặng (`60%` / `20%`) và giữ nguyên React Native + Hybrid MQTT.*
 - **Bẫy Over-engineering:** Đề xuất làm Camera AI stream video, điều khiển hồng ngoại phức tạp, hoặc tách quá nhiều microservice khi chưa xong lõi $\rightarrow$ *Hướng về 4 nhóm khả thi `85–95/100` (An ninh, Khí hậu/Năng lượng, Cảnh báo môi trường, Smart Scenes).*
 - **Bẫy Bảo mật:** Hardcode mật khẩu thật, JWT secret thật, `FIREBASE_PRIVATE_KEY` vào code/docs $\rightarrow$ *Ép dùng biến môi trường `.env` và placeholder.*

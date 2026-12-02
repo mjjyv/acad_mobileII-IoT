@@ -1,6 +1,6 @@
 # Hệ thống Giám sát Môi trường & Kiểm soát An ninh SmartHome IoT (`acad_mobileII-IoT`)
 
-> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai (Hướng 1):** 100% Mô phỏng Wokwi + **HiveMQ Cloud Serverless** (MQTTS/WSS TLS) + **Render** (Node.js/TS) + **Neon** (PostgreSQL) + **Upstash** (Redis) + **React Native App**
+> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai (Hướng 1):** 100% Mô phỏng Wokwi + **EMQX Cloud Serverless** (`MQTTS :8883` / `WSS :8084`) + **Render** (Node.js/TS) + **Neon** (PostgreSQL) + **Upstash** (Redis) + **React Native App**
 
 ---
 
@@ -21,10 +21,10 @@
 
 ```mermaid
 flowchart LR
-    ESP["Wokwi ESP32 Edge\n(FreeRTOS Dual-Core + WiFiClientSecure)"] <-->|"MQTTS TLS :8883\n(Wi-Fi Wokwi-GUEST)"| Broker["HiveMQ Cloud Serverless\n(Auth + Access Mgmt + QoS 1 + Retain + LWT)"]
+    ESP["Wokwi ESP32 Edge\n(FreeRTOS Dual-Core + WiFiClientSecure)"] <-->|"MQTTS TLS :8883\n(Wi-Fi Wokwi-GUEST)"| Broker["EMQX Cloud Serverless v5\n(Auth + ACL + QoS 1 + Retain + LWT)"]
     Broker <-->|"MQTTS TLS :8883"| Server["Render Cloud Backend\n(Node.js/TS + Rule Engine + BullMQ)"]
     Server <-->|"SSL"| DB[("Neon PostgreSQL\n& Upstash Redis")]
-    Broker <-->|"MQTT over WSS :8884"| Mobile["React Native App (TypeScript)\n(Clean Arch + MVVM)"]
+    Broker <-->|"MQTT over WSS :8084"| Mobile["React Native App (TypeScript)\n(Clean Arch + MVVM)"]
     Server <-->|"HTTPS REST API\n(Auth, History, Rules, PIN, Token)"| Mobile
     Server -->|"FCM v1 / APNs"| Mobile
 ```
@@ -39,7 +39,7 @@ acad_mobileII-IoT/
 ├── docker-compose.yml                 # Dự phòng chạy cục bộ (Hướng 2/3) — Cloud chính thức dùng Hướng 1
 ├── firmware/                          # Bài Lab 1 (20%): ESP32 FreeRTOS MQTTS (:8883) & Wokwi diagram.json
 ├── server/                            # Bài Lab 2 (20%): Node.js/TS Backend (Render), Prisma (Neon), Script test ACL
-├── mobile/                            # Bài Lab 3 (60%): React Native (TypeScript, Clean Arch + MVVM, WSS :8884)
+├── mobile/                            # Bài Lab 3 (60%): React Native (TypeScript, Clean Arch + MVVM, WSS :8084)
 ├── docs/                              # Hệ thống tài liệu kỹ thuật chính thức (Single Source of Truth)
 └── references/                        # Kho tài liệu tham khảo gốc, Phiếu chấm, GUIDE.v2.md & Đặc tả Wokwi
 ```
@@ -49,7 +49,7 @@ acad_mobileII-IoT/
 - **[Mục lục Tổng thể & Đối chiếu Phiếu chấm (00-INDEX)](./docs/00-INDEX.md)**
 - **[Chương 1: Tổng quan Hệ thống & Kiến trúc 3 tầng](./docs/01-system-overview.md)**
 - **[Chương 2: Thiết kế Mô phỏng Phần cứng Wokwi & Firmware FreeRTOS](./docs/02-hardware-wokwi.md)**
-- **[Chương 3: Thiết kế HiveMQ Cloud Broker, CSDL Neon & Render REST API](./docs/03-broker-backend-api.md)**
+- **[Chương 3: Thiết kế EMQX Cloud Broker, CSDL Neon & Render REST API](./docs/03-broker-backend-api.md)**
 - **[Chương 4: Hệ thống Cảnh báo Thời gian thực (Push Notification)](./docs/04-push-notification.md)**
 - **[Chương 5: Phân tích Thiết kế UML & Kiến trúc React Native](./docs/05-uml-react-native-arch.md)**
 - **[Chương 6: Kịch bản Kiểm thử E2E & Danh mục Bàn giao](./docs/06-testing-handover.md)**

@@ -138,7 +138,7 @@ mobile/
 ├── package.json                     # mqtt/react-native-mqtt, @react-native-firebase/messaging, @notifee/react-native, axios, zustand, zod
 └── src/
     ├── core/
-    │   ├── config/                  # HiveMQ WSS URL (wss://...:8884/mqtt), Render REST Base URL, Topic builder
+    │   ├── config/                  # EMQX WSS URL (wss://...:8084/mqtt), Render REST Base URL, Topic builder
     │   ├── network/                 # Axios Client (JWT Interceptor) & MqttService (Auto-reconnect + Status)
     │   ├── services/                # PushNotificationService (FCM + Notifee Channels + Deep Link)
     │   ├── utils/                   # Zod validators (PIN 4 số, ngưỡng Rule, Broker Host/Port)
@@ -167,7 +167,7 @@ mobile/
 ### Quy chuẩn Thực thi Bắt buộc trên React Native
 
 1. **Giao diện & UX (`1,0đ`):** Banner trạng thái kép ở đầu Dashboard (trạng thái kết nối Broker của App + trạng thái LWT `online`/`offline` của ESP32); card chỉ số đổi màu cảnh báo trực quan khi vượt ngưỡng; Bottom Tabs phân tách rõ *Dashboard*, *Biểu đồ*, *An ninh* và *Cài đặt*.
-2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **HiveMQ Cloud** qua giao thức **`wss://<cluster>.s1.eu.hivemq.cloud:8884/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
+2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **EMQX Cloud Serverless** qua giao thức **`wss://yfdc22a2.ala.asia-southeast1.emqxsl.com:8084/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
 3. **Hiển thị & Điều khiển ESP32 (`1,5đ`):** Publish lệnh JSON vào `.../cmd/relay` và `.../cmd/security` với `QoS 1`, hiển thị trạng thái chờ đồng bộ cho tới khi nhận xác nhận từ `.../state/relay` hoặc `.../state/security`.
 4. **Xử lý lỗi & Độ ổn định (`0,5đ`):**
    - Tự động kết nối lại MQTT theo exponential backoff khi mất mạng hoặc chuyển đổi Wi-Fi/4G.

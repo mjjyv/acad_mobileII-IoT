@@ -38,4 +38,14 @@
   - `references/UPDATE/acad_mobileII-final-project-agent-guide-update.md#L94-L157`: Ma trận cập nhật 8 tệp `/docs` + `README.md` + 3 tệp cấu hình/code và bộ 4 tiêu chí rà soát hậu cập nhật (cấm sót `9001`, `1883`, `mosquitto.conf`, `pwfile`).
   - `references/UPDATE/acad_mobileII-final-project-agent-guide-update.md#L164-L289`: Kết quả rà soát công cụ trên Debian 13 (`git 2.47.3`, `node v22.23.4`, `npm 10.9.9`, thiếu `docker`/`java`/`adb`) $\rightarrow$ hướng dẫn cài `mosquitto-clients` và ưu tiên Expo Go cho React Native.
 - **Vấn đề khó đã giải quyết:**
-  - *Tràn Stack FreeRTOS khi bật TLS (`WiFiClientSecure`) trên ESP32:* Chuyển từ TCP `:1883` (`WiFiClient`) sang MQTTS `:8883` (`WiFiClientSecure`) dùng thư viện `mbedTLS` tiêu tốn nhiều bộ nhớ ngăn xếp khi handshake. Đã tăng stack của `TaskCloudSync` từ `8192` lên **`16384` bytes** và thêm `espClient.setInsecure()` để ngăn crash `Stack canary watchpoint triggered` khi kết nối HiveMQ Cloud Serverless.
+  - *Tràn Stack FreeRTOS khi bật TLS (`WiFiClientSecure`) trên ESP32:* Chuyển từ TCP `:1883` (`WiFiClient`) sang MQTTS `:8883` (`WiFiClientSecure`) dùng thư viện `mbedTLS` tiêu tốn nhiều bộ nhớ ngăn xếp khi handshake. Đã tăng stack của `TaskCloudSync` từ `8192` lên **`16384` bytes** và thêm `espClient.setInsecure()` để ngăn crash `Stack canary watchpoint triggered` khi kết nối Broker TLS.
+
+---
+
+## Phase 1 (Fix) — Chốt EMQX Cloud Serverless & Khắc phục `task_wdt` trên Wokwi
+- **Luồng làm việc hiệu quả nhất:** Kết hợp kiểm tra trình duyệt trực tiếp trên Console thực tế (trước khi giả định UI/gói miễn phí vẫn tồn tại) với đọc trực tiếp Serial Monitor crash log (`log-run-wokwi-01.md`).
+- **Tài liệu & nguồn đã khai thác:**
+  - *Kiểm chứng trực tiếp `app.hivemq.com`:* Phát hiện `Steady Squash/3cac86a3` là Software Broker Docker tự host (gói Lab) và HiveMQ Cloud Serverless Free đã ngừng cấp mới $\rightarrow$ chuyển sang **EMQX Cloud Serverless** (`cloud-intl.emqx.com`, deployment `brokerbro`: `yfdc22a2.ala.asia-southeast1.emqxsl.com`, MQTTS `:8883`, WSS `:8084`).
+  - `references/log-run-wokwi-01.md#L15-L21`: Ghi nhận crash `E (9802) task_wdt: Task watchdog got triggered ... - IDLE0 (CPU 0) ... CPU 0: CloudSync` ngay khi bắt tay TLS tới `:8883`.
+- **Vấn đề khó đã giải quyết:**
+  - *Task Watchdog (`IDLE0`) reboot ESP32 trong Wokwi khi chạy TLS Handshake:* Trên trình giả lập WebAssembly Wokwi, `mbedTLS` xử lý handshake tốn > 5 giây và giữ CPU Core 0 (`CloudSync` Priority 2 > `IDLE0` Priority 0), làm `IDLE0` không kịp reset TWDT. Giải pháp: dùng `#if ESP_IDF_VERSION_MAJOR >= 5` gọi `esp_task_wdt_reconfigure()` (và `#else` `esp_task_wdt_init(30, false)`) với `timeout_ms = 30000`, `idle_core_mask = 0`, `trigger_panic = false`, kết hợp `espClient.setHandshakeTimeout(30)` + `espClient.lastError()` để chẩn đoán lỗi TLS/Auth (`rc=5`) rõ ràng trên Serial Monitor.

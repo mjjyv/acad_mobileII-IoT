@@ -1,18 +1,20 @@
 [← Chương trước](./02-hardware-wokwi.md) | [Mục lục](./00-INDEX.md) | [Chương tiếp theo →](./04-push-notification.md)
 
-# CHƯƠNG 3: THIẾT KẾ CLOUD BROKER (HIVEMQ), CSDL NEON & RENDER REST API (BÀI LAB 2 – 20%)
+# CHƯƠNG 3: THIẾT KẾ CLOUD BROKER (EMQX SERVERLESS), CSDL NEON & RENDER REST API (BÀI LAB 2 – 20%)
 
-## 3.1. Kiến trúc Cloud Broker (HiveMQ Cloud) & Backend trên Render
+## 3.1. Kiến trúc Cloud Broker (EMQX Cloud Serverless) & Backend trên Render
 
-Để đáp ứng đầy đủ các tiêu chí của **Phần Server – Bài lab 2 (20%)** trên [phieu-cham.md](../references/phieu-cham.md#L37-L43) mà không phải tự thuê VPS tốn phí, hệ thống triển khai theo **Hướng 1 — Cloud Phân tán Miễn phí Toàn phần**:
+Để đáp ứng đầy đủ các tiêu chí của **Phần Server – Bài lab 2 (20%)** trên [phieu-cham.md](../references/phieu-cham.md#L37-L43) với chi phí `$0` ổn định lâu dài, hệ thống triển khai theo **Hướng 1 — Cloud Phân tán Miễn phí Toàn phần**:
 
-1. **HiveMQ Cloud Serverless (Managed MQTT Broker):**
-   - Cung cấp cụm Broker trực tuyến 24/7 (`your-cluster.s1.eu.hivemq.cloud`) hỗ trợ **bắt buộc TLS**:
+1. **EMQX Cloud Serverless v5 (Managed MQTT Broker):**
+   - Deployment thực tế: **`brokerbro`** (`yfdc22a2.ala.asia-southeast1.emqxsl.com`, Region *Asia-Pacific | Google Cloud*, Free Tier: 1,000 Sessions / 1M Session Minutes & 1GB Traffic mỗi tháng, Spend Limit `$0.00`).
+   - Hỗ trợ **bắt buộc TLS** trên 2 cổng chuẩn:
      - Cổng **`8883` (MQTTS over TLS):** Dành cho ESP32 (`WiFiClientSecure` + `PubSubClient`) và Backend Node.js (`mqtts://`).
-     - Cổng **`8884` (WebSockets Secure – WSS):** Dành cho ứng dụng **React Native** (`wss://.../mqtt`).
-   - Hỗ trợ đầy đủ MQTT v3.1.1 / v5.0, **QoS 1**, cờ **Retain**, **Last Will & Testament (LWT)**, đa client đồng thời và quản trị phân quyền qua **Access Management**.
+     - Cổng **`8084` (WebSockets Secure – WSS `/mqtt`):** Dành cho ứng dụng **React Native** (`wss://.../mqtt`).
+   - Chứng chỉ Root CA: `emqxsl-ca.crt` (nếu cấu hình verify CA chặt).
+   - Hỗ trợ đầy đủ MQTT v3.1.1 / v5.0, **QoS 1**, cờ **Retain**, **Last Will & Testament (LWT)**, đa client đồng thời và quản trị phân quyền qua **Access Control (Authentication & Authorization)**.
 2. **Backend Node.js (v20+ LTS) + TypeScript trên Render:**
-   - Đóng vai trò **Privileged MQTT Client** (`backend_service`) kết nối tới HiveMQ Cloud qua `mqtts://...:8883`: lắng nghe `smarthome/+/telemetry`, `alerts`, `status`, `keypad/request` để ghi log PostgreSQL, chạy `RuleEngine` và đẩy job vào BullMQ.
+   - Đóng vai trò **Privileged MQTT Client** (`backend_service`) kết nối tới EMQX Cloud qua `mqtts://...:8883`: lắng nghe `smarthome/+/telemetry`, `alerts`, `status`, `keypad/request` để ghi log PostgreSQL, chạy `RuleEngine` và đẩy job vào BullMQ.
    - Cung cấp **HTTPS RESTful API + Swagger UI** (`/api-docs`) + endpoint `GET /health` để duy trì uptime.
 3. **Lưu trữ & Hàng đợi Cloud SSL:**
    - **Neon / Supabase (PostgreSQL 16):** Chuỗi kết nối bắt buộc `?sslmode=require`.
@@ -25,9 +27,9 @@ flowchart TD
         RN["React Native App\n(User: homeowner_01)"]
     end
 
-    subgraph BrokerLayer["HiveMQ Cloud Serverless (TLS Managed Broker)"]
-        Auth["Credentials Auth\n(No Anonymous Access)"]
-        ACL["Access Management\n(Topic Permissions)"]
+    subgraph BrokerLayer["EMQX Cloud Serverless v5 (TLS Managed Broker)"]
+        Auth["Default Authentication\n(Username + Password)"]
+        ACL["Default Authorization (ACL)\n(Allow / Deny Topic Rules)"]
         Router["Pub/Sub Router\n(QoS 0/1, Retain, LWT)"]
         Auth --> ACL --> Router
     end
@@ -49,14 +51,14 @@ flowchart TD
     end
 
     ESP <-->|"MQTTS TLS :8883"| Auth
-    RN <-->|"WSS TLS :8884"| Auth
+    RN <-->|"WSS TLS :8084 (/mqtt)"| Auth
     Router <-->|"MQTTS TLS :8883"| Sub
     RN <-->|"HTTPS REST API"| REST
 ```
 
 ---
 
-## 3.2. Quy hoạch MQTT Topic Tree, QoS, Retain, LWT & Access Management
+## 3.2. Quy hoạch MQTT Topic Tree, QoS, Retain, LWT & Access Control
 
 ### A. Bảng Quy hoạch Topic Chuẩn (Single Source of Truth)
 
@@ -72,20 +74,23 @@ flowchart TD
 | `smarthome/{code}/keypad/request` | ESP32 $\rightarrow$ Server | `1` | `false` | Gửi mã PIN 4 số từ Keypad (`{"deviceCode": "ESP32_SH_01", "pinCode": "2580"}`). |
 | `smarthome/{code}/keypad/response` | Server $\rightarrow$ ESP32 | `1` | `false` | Kết quả xác thực PIN (`{"authenticated": true, "locked": false, "message": "..."}`). |
 
-### B. Phân quyền & Bảo mật trên HiveMQ Cloud Console (Access Management)
+### B. Xác thực & Phân quyền trên EMQX Cloud Console (Access Control)
 
-Thay vì cấu hình file cục bộ trên VPS, việc xác thực và cô lập quyền đọc/ghi theo Topic được thiết lập trực tiếp trong mục **Access Management $\rightarrow$ Credentials & Permissions** của HiveMQ Cloud Console:
+Thiết lập tại **Access Control $\rightarrow$ Authentication** (tạo 3 tài khoản) và **Access Control $\rightarrow$ Authorization $\rightarrow$ Default Authorization (Username)**:
 
-| Username | Permission | Topic Filter | Vai trò bảo mật |
+> [!WARNING] **Lưu ý chế độ mặc định của EMQX Cloud Authorization:** Mặc định EMQX Cloud bật **Blacklist mode** (*các yêu cầu không khớp rule sẽ được Allow*). Do đó, để phân quyền chặt chẽ (`B3`), sau khi thêm các rule **Allow** bên dưới cho từng `Username`, **BẮT BUỘC thêm rule `Deny` cho `All` trên `smarthome/#`** ở cuối danh sách (hoặc chuyển sang **Whitelist mode** nếu dùng) để chặn mọi hành vi Publish/Subscribe ngoài phạm vi cho phép.
+
+| Username | Action / Permission | Topic Filter | Vai trò bảo mật |
 | :--- | :--- | :--- | :--- |
-| **`esp32_sh_01`** | `Publish` | `smarthome/ESP32_SH_01/status`<br>`smarthome/ESP32_SH_01/telemetry`<br>`smarthome/ESP32_SH_01/alerts`<br>`smarthome/ESP32_SH_01/state/#`<br>`smarthome/ESP32_SH_01/keypad/request` | Chỉ được gửi dữ liệu cảm biến, trạng thái LWT/Relay/Security và yêu cầu xác thực PIN của chính thiết bị mình. |
-| **`esp32_sh_01`** | `Subscribe` | `smarthome/ESP32_SH_01/cmd/#`<br>`smarthome/ESP32_SH_01/keypad/response` | Chỉ được lắng nghe lệnh điều khiển và kết quả xác thực PIN từ Server/App. |
-| **`homeowner_01`** | `Subscribe` | `smarthome/ESP32_SH_01/status`<br>`smarthome/ESP32_SH_01/telemetry`<br>`smarthome/ESP32_SH_01/alerts`<br>`smarthome/ESP32_SH_01/state/#` | Ứng dụng React Native đọc cảm biến, cảnh báo và trạng thái thực từ ESP32. |
-| **`homeowner_01`** | `Publish` | `smarthome/ESP32_SH_01/cmd/#` | Chỉ được gửi lệnh điều khiển (`cmd/relay`, `cmd/security`); **bị chặn** giả mạo gói tin `telemetry` hoặc `keypad/response`. |
-| **`backend_service`** | `Publish & Subscribe` | `smarthome/#` | Tài khoản đặc quyền cho Backend trên Render lưu log, chạy Rule Engine và phản hồi PIN. |
+| **`esp32_sh_01`** | `Publish` (`Allow`) | `smarthome/ESP32_SH_01/status`<br>`smarthome/ESP32_SH_01/telemetry`<br>`smarthome/ESP32_SH_01/alerts`<br>`smarthome/ESP32_SH_01/state/#`<br>`smarthome/ESP32_SH_01/keypad/request` | Thiết bị biên chỉ gửi dữ liệu cảm biến, trạng thái LWT/Relay/Security và yêu cầu xác thực PIN của chính mình. |
+| **`esp32_sh_01`** | `Subscribe` (`Allow`) | `smarthome/ESP32_SH_01/cmd/#`<br>`smarthome/ESP32_SH_01/keypad/response` | Thiết bị biên chỉ nhận lệnh điều khiển và kết quả xác thực PIN từ Server/App. |
+| **`homeowner_01`** | `Subscribe` (`Allow`) | `smarthome/ESP32_SH_01/status`<br>`smarthome/ESP32_SH_01/telemetry`<br>`smarthome/ESP32_SH_01/alerts`<br>`smarthome/ESP32_SH_01/state/#` | Ứng dụng React Native đọc cảm biến, cảnh báo và trạng thái thực từ ESP32. |
+| **`homeowner_01`** | `Publish` (`Allow`) | `smarthome/ESP32_SH_01/cmd/#` | Chỉ được gửi lệnh điều khiển (`cmd/relay`, `cmd/security`); **bị chặn (`Deny`)** giả mạo gói `telemetry` hoặc `keypad/response`. |
+| **`backend_service`** | `All` (`Allow`) | `smarthome/#` | Tài khoản đặc quyền cho Backend trên Render lưu log, chạy Rule Engine và phản hồi PIN. |
+| **`All Users`** *(Fallback)* | `All` (`Deny`) | `smarthome/#` | Luật chặn cuối cùng (Whitelist enforcement) đảm bảo mọi topic không khai báo `Allow` đều bị từ chối. |
 
-> [!IMPORTANT] **Chuỗi kết nối SSL bắt buộc cho Backend trên Render:** Toàn bộ dịch vụ Cloud Hướng 1 đều yêu cầu kết nối mã hóa:
-> - MQTT Broker: `mqtts://your-cluster.s1.eu.hivemq.cloud:8883`
+> [!IMPORTANT] **Chuỗi kết nối SSL bắt buộc cho Backend trên Render:**
+> - MQTT Broker (EMQX Cloud): `mqtts://yfdc22a2.ala.asia-southeast1.emqxsl.com:8883`
 > - PostgreSQL (Neon/Supabase): `postgresql://user:pass@ep-xxx.aws.neon.tech/smarthome_iot?sslmode=require`
 > - Redis (Upstash): `rediss://default:pass@xxx.upstash.io:6379` (cần cấu hình `tls: {}` trong `ioredis` / `BullMQ`).
 
@@ -173,7 +178,7 @@ erDiagram
 | Nhóm | Method | Endpoint URL | Xác thực | Mô tả nghiệp vụ |
 | :--- | :---: | :--- | :--- | :--- |
 | **Health** | `GET` | `/health` | Public | Endpoint nhẹ dùng cho Cron-job / UptimeRobot ping mỗi 10 phút giữ Render Free luôn thức. |
-| **Auth** | `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy `accessToken` (JWT) và thông số WSS kết nối HiveMQ Cloud cho React Native. |
+| **Auth** | `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy `accessToken` (JWT) và thông số WSS (`:8084`) kết nối EMQX Cloud cho React Native. |
 | **Monitor** | `GET` | `/api/v1/devices/:code/latest` | `Bearer JWT` | Lấy snapshot cảm biến & trạng thái thiết bị gần nhất từ Upstash Redis / Neon PostgreSQL. |
 | **History** | `GET` | `/api/v1/sensors/history` | `Bearer JWT` | Truy vấn lịch sử theo `?deviceCode=...&from=...&to=...&limit=100` để vẽ biểu đồ. |
 | **Access Log** | `GET` | `/api/v1/devices/:code/access-logs` | `Bearer JWT` | Lấy nhật ký mở khóa Keypad, đột nhập và điều khiển từ xa. |

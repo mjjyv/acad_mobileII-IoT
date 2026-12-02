@@ -2,7 +2,7 @@
 # LƯU Ý QUAN TRỌNG:
 # Tệp `docker-compose.yml` này chỉ dùng để chạy kiểm thử cục bộ (Hướng 2 hoặc Hướng 3).
 # Hạ tầng triển khai chính thức của dự án sử dụng HƯỚNG 1 (Đám mây Miễn phí Toàn phần):
-#   - MQTT Broker: HiveMQ Cloud Serverless (MQTTS :8883 / WSS :8884)
+#   - MQTT Broker: EMQX Cloud Serverless (MQTTS :8883 / WSS :8084)
 #   - Backend API: Render Web Service | PostgreSQL: Neon/Supabase | Redis: Upstash
 # ==============================================================================
 
