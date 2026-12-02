@@ -23,9 +23,22 @@ import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/
 type SaveFeedback = { kind: 'success' | 'error'; text: string } | null;
 
 export function SettingsScreen() {
-  const { user, deviceCode, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, updateSettings, logout } =
-    useAuthStore();
+  const {
+    user,
+    deviceCode,
+    apiBaseUrl,
+    mqttWsUrl,
+    mqttUser,
+    mqttPass,
+    pushToken,
+    updateSettings,
+    logout,
+  } = useAuthStore();
   const { initRealtime, mqttStatus, mqttError } = useDashboardStore();
+  const isExpoPushReady = Boolean(
+    pushToken &&
+      (pushToken.startsWith('ExponentPushToken[') || pushToken.startsWith('ExpoPushToken['))
+  );
 
   const [apiInput, setApiInput] = useState(apiBaseUrl);
   const [wsInput, setWsInput] = useState(mqttWsUrl);
@@ -102,7 +115,7 @@ export function SettingsScreen() {
           <Text style={styles.rowLabel}>Email</Text>
           <Text style={styles.rowMeta}>{user?.email}</Text>
         </View>
-        <View style={[styles.accountRow, styles.rowLast]}>
+        <View style={styles.accountRow}>
           <Text style={styles.rowLabel}>Trạng thái MQTT</Text>
           <Text
             style={[
@@ -118,6 +131,28 @@ export function SettingsScreen() {
             ]}
           >
             {mqttStatus === 'CONNECTED' ? 'Đã kết nối' : mqttStatus}
+          </Text>
+        </View>
+        <View style={[styles.accountRow, styles.rowLast]}>
+          <Text style={styles.rowLabel}>Push nền điện thoại</Text>
+          <Text
+            style={[
+              styles.rowValue,
+              {
+                color:
+                  Platform.OS === 'web'
+                    ? colors.textSecondary
+                    : isExpoPushReady
+                      ? colors.success
+                      : colors.warning,
+              },
+            ]}
+          >
+            {Platform.OS === 'web'
+              ? 'Chỉ hỗ trợ iOS / Android'
+              : isExpoPushReady
+                ? 'Sẵn sàng nền (Expo Push)'
+                : 'Thiếu eas.projectId (npx eas init)'}
           </Text>
         </View>
         {mqttError ? <Text style={styles.mqttErr}>{mqttError}</Text> : null}

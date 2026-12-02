@@ -66,10 +66,20 @@ function operatorSymbol(operator: string): string {
   return '=';
 }
 
+const TEMP_SAFETY_ALERT_THRESHOLD = 38;
+const TEMP_SAFETY_RECOVER_THRESHOLD = 34;
+
 export async function clearRuleEvaluationCache(ruleId: string): Promise<void> {
   await Promise.all([
     redisCache.del(`rule:cooldown:${ruleId}`),
     redisCache.del(`rule:state:${ruleId}`),
+  ]);
+}
+
+export async function markEdgeTempAlertReceived(deviceId: string): Promise<void> {
+  await Promise.all([
+    redisCache.set(`safety:temp:state:${deviceId}`, '1', 'EX', 300),
+    redisCache.set(`safety:temp:cooldown:${deviceId}`, '1', 'EX', 60),
   ]);
 }
 
@@ -205,6 +215,56 @@ export async function evaluateTelemetryRules(
           description: `${bodyText} → Tự động TẮT Relay tải.`,
         },
       });
+    }
+  }
+
+  // Fallback cảnh báo an toàn mặc định cho Nhiệt độ phòng (> 38 °C) nếu chưa có luật người dùng
+  const hasCustomTempRule = rules.some((r) => r.metric === 'temperature');
+  if (!hasCustomTempRule) {
+    const tempStateKey = `safety:temp:state:${device.id}`;
+    const tempCooldownKey = `safety:temp:cooldown:${device.id}`;
+
+    if (sensors.temperature <= TEMP_SAFETY_RECOVER_THRESHOLD) {
+      await redisCache.del(tempStateKey);
+    } else if (sensors.temperature > TEMP_SAFETY_ALERT_THRESHOLD) {
+      const alreadyActive = await redisCache.get(tempStateKey);
+      if (!alreadyActive) {
+        const acquired = await redisCache.set(tempCooldownKey, '1', 'EX', 60, 'NX');
+        if (acquired === 'OK') {
+          await redisCache.set(tempStateKey, '1', 'EX', 300);
+          const message = `Nhiệt độ phòng đạt ${sensors.temperature.toFixed(1)} °C (> ${TEMP_SAFETY_ALERT_THRESHOLD} °C)!`;
+          const accessLog = await prisma.accessLog.create({
+            data: {
+              deviceId: device.id,
+              eventType: 'HIGH_TEMP',
+              isSuccess: false,
+              description: message,
+            },
+          });
+
+          publishCommand(device.deviceCode, 'alerts', {
+            deviceCode: device.deviceCode,
+            alertType: 'HIGH_TEMP',
+            severity: 'HIGH',
+            message,
+          });
+
+          await enqueuePushAlert({
+            userId: device.userId,
+            title: `[NHIỆT ĐỘ · HIGH] ${device.deviceCode}`,
+            body: message,
+            data: {
+              alertType: 'HIGH_TEMP',
+              severity: 'HIGH',
+              channelId: 'safety_critical',
+              deviceCode: device.deviceCode,
+              metric: 'temperature',
+              alertId: accessLog.id.toString(),
+              screen: 'AlertDetail',
+            },
+          });
+        }
+      }
     }
   }
 }

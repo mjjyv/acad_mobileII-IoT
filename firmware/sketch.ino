@@ -69,8 +69,10 @@ const int   SOIL_WET_THRESHOLD      = 45;    // >= 45% tự tắt bơm (Hysteres
 const int   PM25_ALERT_THRESHOLD    = 150;   // > 150 ug/m3 cảnh báo không khí ô nhiễm
 const int   GAS_ALERT_THRESHOLD     = 600;   // > 600 ppm cảnh báo rò rỉ Gas / Khói
 const int   GAS_RECOVER_THRESHOLD   = 450;   // <= 450 ppm phục hồi bình thường
-const float UPS_LOW_THRESHOLD_V     = 3.30f; // < 3.3V cảnh báo mất điện lưới
-const float UPS_RECOVER_THRESHOLD_V = 3.60f; // >= 3.6V phục hồi bình thường
+const float UPS_LOW_THRESHOLD_V       = 3.30f; // < 3.3V cảnh báo mất điện lưới
+const float UPS_RECOVER_THRESHOLD_V   = 3.60f; // >= 3.6V phục hồi bình thường
+const float TEMP_ALERT_THRESHOLD_C    = 38.0f; // > 38.0 C cảnh báo nhiệt độ cao
+const float TEMP_RECOVER_THRESHOLD_C  = 34.0f; // <= 34.0 C phục hồi bình thường
 const unsigned long TELEMETRY_INTERVAL_MS = 5000;
 const unsigned long KEYPAD_LOCKOUT_MS     = 30000;
 const unsigned long UNLOCK_RELAY_MS       = 5000;
@@ -377,6 +379,7 @@ void TaskSensors(void* pvParameters) {
   bool upsAlertSent  = false;
   bool pm25AlertSent = false;
   bool gasAlertSent  = false;
+  bool tempAlertSent = false;
 
   for (;;) {
     float t = dht.readTemperature();
@@ -450,6 +453,16 @@ void TaskSensors(void* pvParameters) {
         Serial.printf("[ALERT] High Gas MQ2: %d ppm\n", gasVal);
       } else if (gasVal <= GAS_RECOVER_THRESHOLD) {
         gasAlertSent = false;
+      }
+
+      // Cảnh báo nhiệt độ phòng cao bất thường (> 38.0 C)
+      if (!isnan(t) && t > TEMP_ALERT_THRESHOLD_C && !tempAlertSent) {
+        enqueueAlert("HIGH_TEMP", "HIGH", "Canh bao: Nhiet do phong vuot nguong an toan (> 38 C)!");
+        setOledBannerLocked("ALERT: HIGH TEMP!", 3000);
+        tempAlertSent = true;
+        Serial.printf("[ALERT] High Temperature: %.1f C\n", t);
+      } else if (!isnan(t) && t <= TEMP_RECOVER_THRESHOLD_C) {
+        tempAlertSent = false;
       }
 
       xSemaphoreGive(xSensorMutex);

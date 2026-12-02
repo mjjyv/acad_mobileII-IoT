@@ -332,3 +332,20 @@
 4. **Ràng buộc bất biến:** Giữ nguyên công tắc từ Hall là cảm biến chỉ đọc trên Wokwi thật, bảo toàn `editorial-taste-ui` (>90% nền trung tính), không hardcode secret.
 5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` thoát mã `0`; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass cả 5 hạng mục với `0` lỗi console.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ và đẩy lên `origin/main`.
+
+
+---
+
+## [TRACE-28] 2026-12-03 — Ưu tiên Expo Push nền & Bổ sung Cảnh báo Nhiệt độ cao (`HIGH_TEMP > 38 °C`) đa tầng
+
+1. **Mục tiêu gốc:** Cho phép app ưu tiên đăng ký `ExponentPushToken[...]` để sẵn sàng nhận Push nền trên Expo Go (kèm chỉ báo trên `SettingsScreen`), và khắc phục tình trạng kéo DHT22 trên Wokwi lên cao (`> 38 °C`) chỉ hiện thẻ `Cảnh báo an toàn` sau khi reload mà không vào `Nhật ký ra vào`, `Sự kiện gần nhất`, hay phát thông báo.
+2. **Đặc tả chuẩn hóa:**
+   - **Ưu tiên Push nền (`pushNotificationService.ts`, `SettingsScreen.tsx`):** Đảo thứ tự trong `registerDevicePushToken()` để thử `getExpoPushTokenAsync(easProjectId ? { projectId } : undefined)` trước `getDevicePushTokenAsync()`, bổ sung format tiêu đề `HIGH_TEMP`, và hiển thị trạng thái `Push nền điện thoại` trên `SettingsScreen`.
+   - **Cảnh báo `HIGH_TEMP > 38 °C` 3 tầng (`sketch.ino`, `rule-engine.service.ts`, `mqtt.service.ts`):**
+     - Firmware: thêm `TEMP_ALERT_THRESHOLD_C = 38.0f` / `TEMP_RECOVER_THRESHOLD_C = 34.0f` trong `TaskSensors` để tự phát `HIGH_TEMP` lên `smarthome/+/alerts`.
+     - Server: thêm fallback `HIGH_TEMP` trong `evaluateTelemetryRules` (chỉ chạy khi user chưa bật custom rule trên `temperature`), dùng khóa atomic Redis `SET ... EX 60 NX` + `safety:temp:state`, ghi `AccessLog`, publish `alerts`, gọi `enqueuePushAlert`, và đồng bộ `markEdgeTempAlertReceived` trong `mqtt.service.ts` chống trùng với firmware.
+   - **Mobile Sync & Snapshot Fallback (`useDashboardStore.ts`, `DashboardScreen.tsx`):** Khi `mqttStatus !== 'CONNECTED'`, `refreshLatest` tự phát hiện ngưỡng an toàn mới vượt (`HIGH_TEMP`, `GAS_LEAK`, `HIGH_PM25`, `POWER_LOSS`) để cập nhật `recentAlerts`, `toastAlert`, `notifyIncomingMqttAlert` và `fetchAccessLogs`; đồng thời giữ fallback polling 15s nếu WebSocket MQTT bị đóng băng quá `15s`.
+3. **Phân hệ chịu tác động:** `firmware/sketch.ino`, `server/src/services/rule-engine.service.ts`, `server/src/services/mqtt.service.ts`, `mobile/src/core/services/pushNotificationService.ts`, `mobile/src/features/security/presentation/screens/SettingsScreen.tsx`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `mobile/src/features/dashboard/presentation/screens/DashboardScreen.tsx`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Không nhúng UUID `eas.projectId` giả vào `app.json`; không để Server & Firmware lặp cảnh báo kép `HIGH_TEMP`; giữ `editorial-taste-ui`.
+5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` exit `0`; Wokwi `44.7 °C` tự ghi `HIGH_TEMP` vào `AccessLog`, hiển thị trên `An ninh`, và `Cài đặt` hiện `Push nền điện thoại` sạch với `0` lỗi console.
+6. **Quyết định xử lý:** Đã triển khai, kiểm chứng và push lên `origin/main`; nhắc người dùng chạy `npx eas init` 1 lần và copy `sketch.ino` mới lên Wokwi nếu cần.

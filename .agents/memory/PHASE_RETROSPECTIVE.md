@@ -220,3 +220,16 @@
   - `mobile/src/features/security/presentation/components/AccessLogsSection.tsx#L106-L151` (`✓ Đã kiểm tra` tách khỏi thao tác mở `AlertDetail`)
   - `mobile/src/features/security/presentation/screens/SecurityScreen.tsx#L125-L158`, `#L208-L238` (`zoneSafetyBg`, `zoneRulesBg`, `zoneClimateBg`)
 - **Vấn đề kỹ thuật đã giải quyết:** Trong chế độ `AUTO` khi Wokwi Offline, `dataSourceMode` vẫn là `'AUTO'` trong khi `telemetrySource` là `'SIMULATED'` khiến nhánh `dataSourceMode === 'SIMULATION'` bị bỏ qua và tick Random Walk `soilMoisture >= 45%` tự tắt lại Relay $\rightarrow$ sửa điều kiện thành `telemetrySource === 'SIMULATED'` kèm `simManualRelayOverride`.
+
+
+---
+
+### Ưu tiên Expo Push nền & Khắc phục `HIGH_TEMP (> 38 °C)` khi Wokwi DHT22 tăng cao
+
+- **Luồng chẩn đoán hiệu quả:** Truy vết trực tiếp bản ghi `sensorLog` từ Wokwi (`temperature: 44.7 °C`) đối chiếu với `TaskSensors` (`firmware/sketch.ino`) và `evaluateTelemetryRules` (`server/`) giúp phát hiện ngay điểm mù: mạch biên chỉ có ngưỡng mặc định cho `POWER_LOSS`, `HIGH_PM25`, `GAS_LEAK` mà thiếu `HIGH_TEMP`, nên `SafetyAlertBanner` (có ngưỡng mặc định `> 38 °C` ở UI) hiện cảnh báo đỏ nhưng không phát sinh `AccessLog` hay Push.
+- **Tệp & Dòng đã khai thác:**
+  - `mobile/src/core/services/pushNotificationService.ts#L144-L162` (`getExpoPushTokenAsync` ưu tiên trước `getDevicePushTokenAsync`)
+  - `firmware/sketch.ino#L74-L75`, `#L460-L467` (`TEMP_ALERT_THRESHOLD_C = 38.0f`, `HIGH_TEMP`)
+  - `server/src/services/rule-engine.service.ts#L222-L269` & `server/src/services/mqtt.service.ts#L238-L246` (fallback `HIGH_TEMP` kèm lock atomic `SET ... EX 60 NX` chống race giữa 2 luồng)
+  - `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts#L530-L600` & `DashboardScreen.tsx#L85-L94`
+- **Vấn đề kỹ thuật đã giải quyết:** Quan sát timestamp `AccessLog` (`109` & `110` cách nhau `339ms`) cho thấy kiểm tra `get` rồi `set` trên Redis dễ bị race khi 2 gói/tiến trình chạy sát nhau $\rightarrow$ đổi sang `redisCache.set(tempCooldownKey, '1', 'EX', 60, 'NX')`.

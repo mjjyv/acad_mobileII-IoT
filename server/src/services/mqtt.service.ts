@@ -5,7 +5,7 @@ import { env } from '../config/env';
 import { prisma } from '../config/prisma';
 import { redisCache } from '../config/redis';
 import { enqueuePushAlert } from '../queues/push.queue';
-import { evaluateTelemetryRules } from './rule-engine.service';
+import { evaluateTelemetryRules, markEdgeTempAlertReceived } from './rule-engine.service';
 
 const telemetrySchema = z.object({
   deviceCode: z.string().min(1),
@@ -238,6 +238,9 @@ class MqttService {
         const { alertType, severity, message } = parsed.data;
         if (alertType === 'RULE_TRIGGERED') {
           return;
+        }
+        if (alertType === 'HIGH_TEMP') {
+          await markEdgeTempAlertReceived(device.id);
         }
 
         const accessLog = await prisma.accessLog.create({

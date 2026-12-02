@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { navigateToAlertDetail } from '@/navigation/navigationRef';
@@ -53,6 +54,7 @@ function formatAlertTitle(alertType: string, severity: string, deviceCode: strin
   if (alertType === 'GAS_LEAK') return `[KHẨN CẤP · ${sev}] Rò rỉ Gas/Khói (${deviceCode})`;
   if (alertType === 'INTRUSION') return `[AN NINH · ${sev}] Phát hiện mở cửa (${deviceCode})`;
   if (alertType === 'HIGH_PM25') return `[MÔI TRƯỜNG · ${sev}] Bụi PM2.5 cao (${deviceCode})`;
+  if (alertType === 'HIGH_TEMP') return `[NHIỆT ĐỘ · ${sev}] Nhiệt độ cao (${deviceCode})`;
   if (alertType === 'POWER_LOSS') return `[NGUỒN ĐIỆN · ${sev}] Mất điện lưới (${deviceCode})`;
   if (alertType === 'KEYPAD_FAIL') return `[KEYPAD · ${sev}] Sai mã PIN 3 lần (${deviceCode})`;
   if (alertType === 'RULE_TRIGGERED') return `[LUẬT TỰ ĐỘNG · ${sev}] Cảnh báo (${deviceCode})`;
@@ -138,13 +140,23 @@ export async function registerDevicePushToken(): Promise<string | null> {
       return null;
     }
 
+    const easProjectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas
+        ?.projectId ?? Constants.easConfig?.projectId;
+
     let tokenValue: string | null = null;
     try {
-      const deviceToken = await Notifications.getDevicePushTokenAsync();
-      tokenValue = String(deviceToken.data);
-    } catch {
-      const expoToken = await Notifications.getExpoPushTokenAsync();
+      const expoToken = await Notifications.getExpoPushTokenAsync(
+        easProjectId ? { projectId: easProjectId } : undefined
+      );
       tokenValue = expoToken.data;
+    } catch {
+      try {
+        const deviceToken = await Notifications.getDevicePushTokenAsync();
+        tokenValue = String(deviceToken.data);
+      } catch {
+        tokenValue = null;
+      }
     }
 
     if (tokenValue && tokenValue.length >= 10) {

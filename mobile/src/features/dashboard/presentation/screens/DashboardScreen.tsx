@@ -55,6 +55,7 @@ export function DashboardScreen() {
     relayPending,
     armedPending,
     relayReason,
+    lastLiveMqttAt,
     isFetchingLatest,
     apiError,
     initRealtime,
@@ -81,12 +82,15 @@ export function DashboardScreen() {
   };
 
   useEffect(() => {
-    if (mqttStatus === 'CONNECTED') return;
+    const intervalMs = mqttStatus === 'CONNECTED' ? 15000 : 5000;
     const timer = setInterval(() => {
+      if (mqttStatus === 'CONNECTED' && Date.now() - lastLiveMqttAt < 15000) {
+        return;
+      }
       void refreshLatest(deviceCode);
-    }, 5000);
+    }, intervalMs);
     return () => clearInterval(timer);
-  }, [deviceCode, mqttStatus, refreshLatest]);
+  }, [deviceCode, lastLiveMqttAt, mqttStatus, refreshLatest]);
 
   const handleRefresh = () => {
     void Promise.all([refreshLatest(deviceCode), fetchRules(deviceCode)]);

@@ -526,6 +526,52 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         deviceRepository.getHistory(deviceCode, 20).catch(() => [] as SensorHistoryPoint[]),
       ]);
 
+      const prevState = get();
+      const prevTelemetry = prevState.telemetry;
+      const prevKeepSimulated =
+        prevState.dataSourceMode === 'SIMULATION' ||
+        (prevState.dataSourceMode === 'AUTO' &&
+          !device.isOnline &&
+          prevState.telemetrySource === 'SIMULATED');
+
+      let snapshotAlert: SecurityAlert | null = null;
+      if (
+        !prevKeepSimulated &&
+        prevState.mqttStatus !== 'CONNECTED' &&
+        prevTelemetry &&
+        telemetry
+      ) {
+        if (telemetry.temperature > 38 && prevTelemetry.temperature <= 38) {
+          snapshotAlert = {
+            alertType: 'HIGH_TEMP',
+            severity: 'HIGH',
+            message: `Nhiệt độ phòng đạt ${telemetry.temperature.toFixed(1)} °C (> 38 °C)!`,
+            createdAt: telemetry.recordedAt,
+          };
+        } else if (telemetry.gasPpm > 600 && prevTelemetry.gasPpm <= 600) {
+          snapshotAlert = {
+            alertType: 'GAS_LEAK',
+            severity: 'CRITICAL',
+            message: `Phát hiện khí Gas / Khói đạt ${telemetry.gasPpm} ppm (> 600 ppm)!`,
+            createdAt: telemetry.recordedAt,
+          };
+        } else if (telemetry.pm25 > 150 && prevTelemetry.pm25 <= 150) {
+          snapshotAlert = {
+            alertType: 'HIGH_PM25',
+            severity: 'HIGH',
+            message: `Bụi mịn PM2.5 đạt ${telemetry.pm25} µg/m³ (> 150 µg/m³)!`,
+            createdAt: telemetry.recordedAt,
+          };
+        } else if (telemetry.upsVoltage < 3.3 && prevTelemetry.upsVoltage >= 3.3) {
+          snapshotAlert = {
+            alertType: 'POWER_LOSS',
+            severity: 'CRITICAL',
+            message: `Nguồn dự phòng UPS sụt xuống ${telemetry.upsVoltage.toFixed(2)} V (< 3.30 V)!`,
+            createdAt: telemetry.recordedAt,
+          };
+        }
+      }
+
       set((s) => {
         const keepSimulated =
           s.dataSourceMode === 'SIMULATION' ||
@@ -561,9 +607,18 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
             : device.relayState
               ? 'Đang bật (ESP32 / Snapshot)'
               : null,
+          ...(snapshotAlert
+            ? appendPersistedAlerts(s.recentAlerts, [snapshotAlert], s.unreadAlertCount)
+            : {}),
+          toastAlert: snapshotAlert ?? s.toastAlert,
           isFetchingLatest: false,
         };
       });
+
+      if (snapshotAlert) {
+        dispatchLocalNotification(deviceCode, snapshotAlert);
+        void get().fetchAccessLogs(deviceCode);
+      }
     } catch (err) {
       set({
         isFetchingLatest: false,
