@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { triggerLocalTestAlert } from '@/core/services/pushNotificationService';
 import { colors, radius, spacing } from '@/core/theme/tokens';
@@ -9,13 +9,21 @@ import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/
 export function SettingsScreen() {
   const { user, deviceCode, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, updateSettings, logout } =
     useAuthStore();
-  const { initRealtime, mqttStatus } = useDashboardStore();
+  const { initRealtime, mqttStatus, mqttError } = useDashboardStore();
 
   const [apiInput, setApiInput] = useState(apiBaseUrl);
   const [wsInput, setWsInput] = useState(mqttWsUrl);
   const [userInput, setUserInput] = useState(mqttUser);
   const [passInput, setPassInput] = useState(mqttPass);
   const [codeInput, setCodeInput] = useState(deviceCode);
+
+  useEffect(() => {
+    setApiInput(apiBaseUrl);
+    setWsInput(mqttWsUrl);
+    setUserInput(mqttUser);
+    setPassInput(mqttPass);
+    setCodeInput(deviceCode);
+  }, [apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode]);
 
   const handleSave = async () => {
     const parsed = brokerConfigSchema.safeParse({
@@ -28,22 +36,25 @@ export function SettingsScreen() {
       return;
     }
 
+    const cleanPass = passInput.trim();
+    const cleanCode = codeInput.trim() || 'ESP32_SH_01';
+
     await updateSettings({
       apiBaseUrl: parsed.data.apiBaseUrl,
       mqttWsUrl: parsed.data.wsUrl,
       mqttUser: parsed.data.username,
-      mqttPass: passInput,
-      deviceCode: codeInput,
+      mqttPass: cleanPass,
+      deviceCode: cleanCode,
     });
 
     await initRealtime({
       wsUrl: parsed.data.wsUrl,
       username: parsed.data.username,
-      password: passInput,
-      deviceCode: codeInput.trim() || 'ESP32_SH_01',
+      password: cleanPass,
+      deviceCode: cleanCode,
     });
 
-    Alert.alert('Đã lưu', 'Đã cập nhật cấu hình và kết nối lại MQTT Broker.');
+    Alert.alert('Đã lưu', 'Đã cập nhật cấu hình và gửi yêu cầu kết nối lại MQTT Broker.');
   };
 
   return (
@@ -53,6 +64,7 @@ export function SettingsScreen() {
         <Text style={styles.info}>{user?.fullName || 'Chủ nhà'}</Text>
         <Text style={styles.sub}>{user?.email}</Text>
         <Text style={styles.sub}>Trạng thái MQTT: {mqttStatus}</Text>
+        {mqttError ? <Text style={styles.mqttErr}>{mqttError}</Text> : null}
       </View>
 
       <View style={styles.card}>
@@ -136,6 +148,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
   info: { fontSize: 16, fontWeight: '700', color: colors.primary },
   sub: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+  mqttErr: { fontSize: 12, color: colors.warning, marginTop: 6, fontWeight: '600' },
   label: {
     fontSize: 12,
     fontWeight: '600',

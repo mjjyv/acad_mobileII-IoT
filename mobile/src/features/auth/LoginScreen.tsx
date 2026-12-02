@@ -61,7 +61,7 @@ export function LoginScreen() {
       apiBaseUrl: parsedBroker.data.apiBaseUrl,
       mqttWsUrl: parsedBroker.data.wsUrl,
       mqttUser: parsedBroker.data.username,
-      mqttPass: mqttPassInput,
+      mqttPass: mqttPassInput.trim(),
     });
   };
 
@@ -112,6 +112,9 @@ export function LoginScreen() {
             placeholder="Mật khẩu EMQX của homeowner_01"
             placeholderTextColor={colors.textMuted}
           />
+          <Text style={styles.hint}>
+            Lấy tại EMQX Cloud → Access Control → Authentication (khác với Admin123!)
+          </Text>
 
           <TouchableOpacity
             style={styles.advancedToggle}
@@ -284,6 +287,7 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: colors.bg, fontSize: 15, fontWeight: '800' },
+  hint: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
   apiPreview: {
     marginTop: spacing.sm,
     fontSize: 11,

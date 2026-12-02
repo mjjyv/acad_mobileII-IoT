@@ -9,6 +9,7 @@ interface ConnectionBannerProps {
   deviceCode: string;
   deviceOnline: boolean;
   onReconnect: () => void;
+  onOpenSettings: () => void;
 }
 
 export function ConnectionBanner({
@@ -17,6 +18,7 @@ export function ConnectionBanner({
   deviceCode,
   deviceOnline,
   onReconnect,
+  onOpenSettings,
 }: ConnectionBannerProps) {
   const brokerColor =
     mqttStatus === 'CONNECTED'
@@ -51,9 +53,14 @@ export function ConnectionBanner({
         </View>
 
         {mqttStatus !== 'CONNECTED' ? (
-          <TouchableOpacity style={styles.retryBtn} onPress={onReconnect}>
-            <Text style={styles.retryText}>Kết nối lại</Text>
-          </TouchableOpacity>
+          <View style={styles.btnGroup}>
+            <TouchableOpacity style={styles.retryBtn} onPress={onReconnect}>
+              <Text style={styles.retryText}>Thử lại</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.settingsBtn} onPress={onOpenSettings}>
+              <Text style={styles.settingsText}>Sửa MQTT</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
       </View>
 
@@ -96,6 +103,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   retryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  btnGroup: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  settingsBtn: {
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+  },
+  settingsText: { color: colors.warning, fontSize: 12, fontWeight: '700' },
   errorText: {
     marginTop: spacing.sm,
     fontSize: 12,

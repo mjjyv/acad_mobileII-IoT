@@ -109,3 +109,15 @@
 5. **Tiêu chí nghiệm thu:** `server` typecheck/build exit 0; `mobile` `tsc --noEmit` exit 0; 19/19 ca kiểm thử HTTP trên `:3100` PASS; push lên `origin/main`.
 - **Gatekeeper Check:** **PASS**. Phát hiện `deploy-1998510.txt#L2` thực chất là log Render build commit cũ `4089fdc`, chưa phải `1998510`.
 - **Outcome:** Đã thêm `GET /`, sửa Expo Web URL mặc định + preset chips, kiểm thử pass 19/19 ca trên `:3100`, cập nhật `PROMPT_TRACE.md` và đẩy lên GitHub.
+
+
+---
+
+### [TRACE-11] 2026-12-02 — Phân tích & Khắc phục `CONNACK return code:4` và trạng thái `OFFLINE`
+1. **Mục tiêu gốc:** *"EMQX Broker WSS RECONNECTING: AMQJS0006E Bad Connack return code:4 Connection Refused: bad user name or password. Thiết bị ESP32_SH_01: OFFLINE. Phân tích và khắc phục."*
+2. **Đặc tả chuẩn hóa:** Dừng vòng lặp auto-reconnect vô hạn khi EMQX trả lỗi xác thực (`return code:4`/`5`), hiển thị nút `Sửa MQTT` nhảy nhanh sang tab `Settings`, thêm fallback REST polling mỗi 5 giây khi `mqttStatus !== 'CONNECTED'`, và trim khoảng trắng input MQTT.
+3. **Phân hệ chịu tác động:** `mobile/src/core/network/mqttService.ts`, `mobile/src/navigation/navigationRef.ts`, `mobile/src/features/dashboard/presentation/components/ConnectionBanner.tsx`, `mobile/src/features/dashboard/presentation/screens/DashboardScreen.tsx`, `mobile/src/features/auth/LoginScreen.tsx`, `mobile/src/features/security/presentation/screens/SettingsScreen.tsx`.
+4. **Ràng buộc bất biến:** Không lưu mật khẩu EMQX thật vào mã nguồn/Git, giữ `WSS :8084` + TLS.
+5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` thoát mã `0`, không lộ secret khi `git push origin main`.
+- **Gatekeeper Check:** **PASS**.
+- **Outcome:** Đã xử lý triệt để UX & retry logic khi sai mật khẩu MQTT và đảm bảo Dashboard cập nhật đúng `ONLINE` qua fallback REST `/latest` khi WSS chưa kết nối.

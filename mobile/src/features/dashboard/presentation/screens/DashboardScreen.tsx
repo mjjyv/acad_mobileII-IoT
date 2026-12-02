@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
-import type { RootStackParamList } from '@/navigation/navigationRef';
+import { navigateToSettings, type RootStackParamList } from '@/navigation/navigationRef';
 import { isAirPolluted, isSoilDry, isUpsLow } from '../../domain/entities';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { RelayControlCard } from '../components/RelayControlCard';
@@ -39,6 +39,15 @@ export function DashboardScreen() {
     });
   };
 
+  // Fallback REST polling mỗi 5 giây khi MQTT WSS chưa CONNECTED
+  useEffect(() => {
+    if (mqttStatus === 'CONNECTED') return;
+    const timer = setInterval(() => {
+      void refreshLatest(deviceCode);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [deviceCode, mqttStatus, refreshLatest]);
+
   const latestAlert = recentAlerts[0];
 
   return (
@@ -59,6 +68,7 @@ export function DashboardScreen() {
         deviceCode={device.deviceCode}
         deviceOnline={device.isOnline}
         onReconnect={handleReconnect}
+        onOpenSettings={navigateToSettings}
       />
 
       {apiError ? (

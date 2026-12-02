@@ -67,18 +67,30 @@ class MqttService {
   connect(params: MqttConnectParams) {
     this.clearReconnectTimer();
     this.manualDisconnect = false;
-    this.lastParams = params;
 
-    if (!params.password) {
-      this.setStatus('DISCONNECTED', 'Chưa nhập mật khẩu MQTT homeowner_01');
+    const cleanParams: MqttConnectParams = {
+      ...params,
+      wsUrl: params.wsUrl.trim(),
+      username: params.username.trim(),
+      password: params.password.trim(),
+      deviceCode: params.deviceCode.trim(),
+    };
+    this.lastParams = cleanParams;
+
+    if (!cleanParams.password) {
+      this.reconnectAttempt = 0;
+      this.setStatus(
+        'DISCONNECTED',
+        `Chưa nhập mật khẩu MQTT (${cleanParams.username}). Vào tab Cài đặt để nhập.`
+      );
       return;
     }
 
     this.disconnectInternal();
 
     try {
-      const endpoint = parseWsEndpoint(params.wsUrl);
-      const clientId = `rn_${params.username}_${Math.random().toString(16).slice(2, 8)}`;
+      const endpoint = parseWsEndpoint(cleanParams.wsUrl);
+      const clientId = `rn_${cleanParams.username}_${Math.random().toString(16).slice(2, 8)}`;
       const client = new Client(endpoint.host, endpoint.port, endpoint.path, clientId);
       this.client = client;
 
@@ -95,7 +107,7 @@ class MqttService {
         this.handleIncomingMessage(
           message.destinationName,
           message.payloadString,
-          params.deviceCode
+          cleanParams.deviceCode
         );
       };
 
@@ -103,8 +115,8 @@ class MqttService {
 
       client.connect({
         useSSL: endpoint.useSSL,
-        userName: params.username,
-        password: params.password,
+        userName: cleanParams.username,
+        password: cleanParams.password,
         mqttVersion: 4,
         cleanSession: true,
         keepAliveInterval: 30,
@@ -112,11 +124,25 @@ class MqttService {
         onSuccess: () => {
           this.reconnectAttempt = 0;
           this.setStatus('CONNECTED');
-          const topics = buildDeviceTopics(params.deviceCode);
+          const topics = buildDeviceTopics(cleanParams.deviceCode);
           client.subscribe(topics.wildcard, { qos: 1 });
         },
         onFailure: (err) => {
           const msg = err?.errorMessage || 'Kết nối EMQX WSS thất bại';
+          const isAuthFailure =
+            /return code:\s*[45]\b/i.test(msg) ||
+            /bad user name or password/i.test(msg) ||
+            /not authorized/i.test(msg);
+
+          if (isAuthFailure) {
+            this.reconnectAttempt = 0;
+            this.setStatus(
+              'DISCONNECTED',
+              `Sai Username hoặc Password MQTT (${cleanParams.username}). Hãy vào tab Cài đặt kiểm tra lại mật khẩu trên EMQX Cloud.`
+            );
+            return;
+          }
+
           this.scheduleReconnect(msg);
         },
       });
