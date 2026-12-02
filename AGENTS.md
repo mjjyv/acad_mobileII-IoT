@@ -11,6 +11,7 @@
 Trước khi sửa mã hoặc tài liệu, hãy đọc:
 1. [`.agents/memory/PROJECT_CORE.md`](./.agents/memory/PROJECT_CORE.md) — Kiến trúc bất biến, sơ đồ chân, topic MQTT, môi trường triển khai (**Hướng 1**).
 2. [`docs/00-INDEX.md`](./docs/00-INDEX.md) & chương liên quan trong [`docs/`](./docs) — Tài liệu kỹ thuật **chính thức** của dự án.
+3. **[`.agents/skills/editorial-taste-ui/SKILL.md`](./.agents/skills/editorial-taste-ui/SKILL.md)** *(Bắt buộc khi build UI `mobile/` ở tất cả các Phase 1, 2, 3, 4)* — Chuẩn giao diện **Editorial Taste UI** (Medium + Substack + `taste-skill`: nền giấy `#FAF9F6` / `#FFFFFF`, hairline `1px`, ink `#191919`, xanh `#1A8917` / cam `#FF6719` tiết chế, cấm lồng card và cấm chữ ALL-CAPS dày đặc).
 
 ---
 

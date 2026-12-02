@@ -6,7 +6,7 @@ import { AppNavigator } from '@/navigation/AppNavigator';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <AppNavigator />
     </SafeAreaProvider>
   );

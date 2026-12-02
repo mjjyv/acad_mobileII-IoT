@@ -205,3 +205,18 @@
 5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` thoát mã `0`, push lên `origin/main` kèm Tổng kết + HDSD Phase 0.
 - **Gatekeeper Check:** **PASS** (đặt sẵn Zod schema & Entity hỗ trợ `gasPpm`, `light`, `shadePercent` ngay ở Phase 0 để Phase 1–3 gắn UI trực tiếp không phải đập lại tầng `core/`).
 - **Outcome:** Đã dọn sạch và dựng lại hoàn chỉnh Lab 3 Phase 0, pass `tsc --noEmit` 0 lỗi, đẩy lên GitHub.
+
+---
+
+## [TRACE-19] 2026-12-02 — Áp dụng Editorial Taste UI (Medium + Substack + taste-skill) cho Mobile & Các Phase Sắp Tới
+
+1. **Mục tiêu gốc:** Tham khảo giao diện Medium, Substack (chụp lưu lại nếu cần) và skill `npx skills add Leonxlnx/taste-skill`, cập nhật giao diện `mobile/` hiện tại và nhắc AI agent áp dụng cho những phase sắp triển khai.
+2. **Đặc tả chuẩn hóa:**
+   - Khảo sát trực tiếp bố cục biên tập (`medium.com`, `substack.com`) trên trình duyệt và lưu ảnh tham chiếu tại `references/specs/substack-feed-reference.png` kèm tài liệu quy chuẩn `references/specs/editorial-ui-references.md`.
+   - Cài đặt kiểm thử `Leonxlnx/taste-skill` (`design-taste-frontend`), thẩm định bảo mật và tinh lọc quy tắc thiết kế sạch (`system.md`, `cards.md`, `palettes.json`) sang skill nội bộ `.agents/skills/editorial-taste-ui/SKILL.md`; gỡ bỏ hoàn toàn gói ngoài do có cảnh báo bảo mật `skills.sh` trên `library/sites.json` và 40MB asset web không dùng cho React Native.
+   - Chuyển đổi toàn bộ màn hình Lab 3 — Phase 0 (`mobile/`) sang bảng màu sáng biên tập (`#FAF9F6` nền giấy ấm, `#FFFFFF` thẻ hairline `1px` `#E6E4DD`, `#191919` mực chính, `#1A8917` xanh trạng thái, `#FF6719` điểm nhấn, `#C81E1E` cảnh báo) và typography Serif/Sans phân cấp rõ.
+   - Bắt buộc áp dụng `.agents/skills/editorial-taste-ui/SKILL.md` trong `AGENTS.md` và `.agents/memory/PROJECT_CORE.md` cho toàn bộ Phase 1, 2, 3, 4.
+3. **Phân hệ chịu tác động:** `.agents/skills/editorial-taste-ui/`, `references/specs/`, `AGENTS.md`, `.agents/memory/`, `mobile/`.
+4. **Ràng buộc bất biến:** Không thay đổi hợp đồng dữ liệu MQTT/Zod/API của Phase 0, không giữ lại tài nguyên/script web rủi ro bảo mật từ bên thứ ba, giữ nguyên cấu trúc Clean Architecture (`mobile/src/`).
+5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` đạt exit `0`, render trực tiếp trên `http://localhost:8081/` hiển thị đầy đủ dữ liệu MQTT realtime trên nền `#FAF9F6` với `0` lỗi console, quy tắc UI mới được ghi nhận trong `AGENTS.md` & `PROJECT_CORE.md`.
+6. **Quyết định xử lý:** Đã hoàn tất khảo sát, tạo skill an toàn `editorial-taste-ui`, cập nhật `mobile/` Phase 0 và kiểm chứng hiển thị thực tế trước khi đóng gói.

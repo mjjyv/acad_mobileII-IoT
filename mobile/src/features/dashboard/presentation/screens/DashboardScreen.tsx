@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '@/core/theme/tokens';
+import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { navigateToSettings } from '@/navigation/navigationRef';
+import { isAirPolluted, isGasDanger, isSoilDry, isUpsLow } from '../../domain/entities';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
@@ -36,6 +37,18 @@ export function DashboardScreen() {
     return () => clearInterval(timer);
   }, [deviceCode, mqttStatus, refreshLatest]);
 
+  const metrics = telemetry
+    ? [
+        { label: 'Nhiệt độ', value: `${telemetry.temperature.toFixed(1)} °C`, alert: telemetry.temperature > 38 },
+        { label: 'Độ ẩm không khí', value: `${telemetry.humidity.toFixed(0)} %`, alert: false },
+        { label: 'Bụi mịn PM2.5', value: `${telemetry.pm25} µg/m³`, alert: isAirPolluted(telemetry.pm25) },
+        { label: 'Khí Gas / Khói (MQ2)', value: `${telemetry.gasPpm} ppm`, alert: isGasDanger(telemetry.gasPpm) },
+        { label: 'Độ ẩm đất', value: `${telemetry.soilMoisture} %`, alert: isSoilDry(telemetry.soilMoisture) },
+        { label: 'Khoảng cách (HC-SR04)', value: `${telemetry.distanceCm.toFixed(0)} cm`, alert: telemetry.distanceCm < 50 },
+        { label: 'Nguồn dự phòng UPS', value: `${telemetry.upsVoltage.toFixed(2)} V`, alert: isUpsLow(telemetry.upsVoltage) },
+      ]
+    : [];
+
   return (
     <ScrollView
       style={styles.root}
@@ -44,10 +57,24 @@ export function DashboardScreen() {
         <RefreshControl
           refreshing={isFetchingLatest}
           onRefresh={() => void refreshLatest(deviceCode)}
-          tintColor={colors.primary}
+          tintColor={colors.textPrimary}
         />
       }
     >
+      <View style={styles.editorialHeader}>
+        <Text style={styles.metaLine}>
+          SmartHome IoT · {device.deviceCode} ·{' '}
+          {telemetry?.recordedAt
+            ? `Cập nhật ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
+            : 'Đang chờ bản tin'}
+        </Text>
+        <Text style={styles.pageTitle}>Tổng quan kết nối & Hợp đồng dữ liệu</Text>
+        <Text style={styles.pageLead}>
+          Nền tảng Phase 0 xác nhận luồng truyền thông hai chiều qua EMQX Cloud WSS và đồng bộ
+          trạng thái từ thiết bị ESP32 Wokwi.
+        </Text>
+      </View>
+
       <ConnectionBanner
         mqttStatus={mqttStatus}
         mqttError={mqttError}
@@ -63,75 +90,81 @@ export function DashboardScreen() {
         </View>
       ) : null}
 
-      <View style={styles.card}>
-        <Text style={styles.badge}>LAB 3 • PHASE 0 (CORE & BROKER)</Text>
-        <Text style={styles.title}>Hạ tầng Kết nối & Hợp đồng Dữ liệu</Text>
-        <Text style={styles.desc}>
-          Xác nhận luồng Clean Architecture + MVVM kết nối đồng thời REST API và EMQX Cloud WSS
-          (:8084). Kéo xuống để làm mới snapshot.
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Bản tin cảm biến đồng bộ trực tiếp</Text>
+        <Text style={styles.sectionSub}>
+          Số liệu thời gian thực (kéo xuống để làm mới từ máy chủ).
         </Text>
 
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Tài khoản:</Text>
-          <Text style={styles.infoValue}>{user?.email || '--'}</Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>API Endpoint:</Text>
-          <Text style={styles.infoValue} numberOfLines={1}>
-            {apiBaseUrl}
+        {metrics.length === 0 ? (
+          <Text style={styles.emptyText}>
+            Chưa nhận được gói cảm biến. Kiểm tra kết nối Backend hoặc bật mô phỏng Wokwi.
           </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>EMQX WSS:</Text>
-          <Text style={styles.infoValue} numberOfLines={1}>
-            {mqttWsUrl}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Nhịp Telemetry cuối:</Text>
-          <Text style={[styles.infoValue, { color: colors.success }]}>
-            {telemetry?.recordedAt
-              ? new Date(telemetry.recordedAt).toLocaleTimeString()
-              : 'Đang chờ bản tin...'}
+        ) : (
+          <View style={styles.listCard}>
+            {metrics.map((item, idx) => (
+              <View
+                key={item.label}
+                style={[styles.row, idx === metrics.length - 1 && styles.rowLast]}
+              >
+                <Text style={styles.rowLabel}>{item.label}</Text>
+                <Text
+                  style={[
+                    styles.rowValue,
+                    item.alert && { color: colors.danger },
+                  ]}
+                >
+                  {item.value}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View style={styles.summaryStrip}>
+          <Text style={styles.summaryText}>
+            Relay: {device.relayState ? 'Đang bật' : 'Đang tắt'} · An ninh:{' '}
+            {device.securityArmed ? 'Đang bảo vệ' : 'Đã tắt'} · Đèn RGB:{' '}
+            {device.lightOn ? `${device.lightBrightness}% (${device.lightMode})` : 'Tắt'} · Rèm:{' '}
+            {device.shadePercent}%
           </Text>
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Snapshot Đồng bộ Trực tiếp từ ESP32</Text>
-        <Text style={styles.codeText}>
-          {telemetry
-            ? `Temp=${telemetry.temperature.toFixed(1)}°C | Hum=${telemetry.humidity.toFixed(0)}% | PM2.5=${telemetry.pm25} | Soil=${telemetry.soilMoisture}% | Gas=${telemetry.gasPpm}ppm | Dist=${telemetry.distanceCm.toFixed(0)}cm | UPS=${telemetry.upsVoltage.toFixed(2)}V`
-            : 'Chưa nhận được gói cảm biến. Kiểm tra kết nối Backend hoặc bật mô phỏng Wokwi.'}
-        </Text>
-        <View style={styles.stateChips}>
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>Relay: {device.relayState ? 'BẬT' : 'TẮT'}</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Chi tiết kênh kết nối</Text>
+        <View style={styles.listCard}>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Tài khoản</Text>
+            <Text style={styles.rowMeta}>{user?.email || '--'}</Text>
           </View>
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>Armed: {device.securityArmed ? 'BẬT' : 'TẮT'}</Text>
-          </View>
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>
-              Đèn: {device.lightOn ? `${device.lightBrightness}% (${device.lightMode})` : 'TẮT'}
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Máy chủ REST API</Text>
+            <Text style={styles.rowMeta} numberOfLines={1}>
+              {apiBaseUrl}
             </Text>
           </View>
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>Rèm: {device.shadePercent}%</Text>
+          <View style={[styles.row, styles.rowLast]}>
+            <Text style={styles.rowLabel}>EMQX Broker WSS</Text>
+            <Text style={styles.rowMeta} numberOfLines={1}>
+              {mqttWsUrl}
+            </Text>
           </View>
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Lộ trình Các Phase Tiếp theo</Text>
-        <Text style={styles.phaseItem}>
-          • Phase 1: Nhóm 3 (Khí hậu) & Nhóm 5 (An toàn môi trường — Gas MQ2, PM2.5, UPS) + Biểu đồ SVG + Rules
+      <View style={styles.quoteBlock}>
+        <Text style={styles.quoteTitle}>Lộ trình các Phase tiếp theo (Áp dụng Editorial UI)</Text>
+        <Text style={styles.quoteItem}>
+          Phase 1 · Nhóm 3 (Khí hậu) & Nhóm 5 (An toàn môi trường — Gas MQ2, PM2.5, UPS) + Biểu đồ
+          SVG + Luật tự động.
         </Text>
-        <Text style={styles.phaseItem}>
-          • Phase 2: Nhóm 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push 3 trạng thái)
+        <Text style={styles.quoteItem}>
+          Phase 2 · Nhóm 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push 3 trạng thái).
         </Text>
-        <Text style={styles.phaseItem}>
-          • Phase 3: Nhóm 1 (Đèn Dimming/Màu), Nhóm 4 (Rèm Servo), Nhóm 6 (Smart Scenes) & Ngôi nhà 2.5D
+        <Text style={styles.quoteItem}>
+          Phase 3 · Nhóm 1 (Đèn Dimming/Màu), Nhóm 4 (Rèm Servo), Nhóm 6 (Smart Scenes) & Ngôi nhà
+          2.5D trực quan.
         </Text>
       </View>
     </ScrollView>
@@ -140,67 +173,124 @@ export function DashboardScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  container: { padding: spacing.lg, paddingBottom: 32 },
+  container: {
+    padding: spacing.lg,
+    paddingBottom: 40,
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  editorialHeader: {
+    marginBottom: spacing.lg,
+  },
+  metaLine: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 6,
+  },
+  pageTitle: {
+    fontFamily: typography.serif,
+    fontSize: 26,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    letterSpacing: -0.4,
+    lineHeight: 32,
+  },
+  pageLead: {
+    fontSize: 15,
+    color: colors.textSecondary,
+    marginTop: 6,
+    lineHeight: 22,
+  },
   apiErrorBox: {
-    backgroundColor: colors.warningBg,
-    borderColor: colors.warning,
-    borderWidth: 1,
+    backgroundColor: colors.dangerBg,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.danger,
     borderRadius: radius.sm,
-    padding: spacing.sm,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  apiErrorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+  section: {
+    marginBottom: spacing.xl,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: 4,
+  },
+  sectionSub: {
+    fontSize: 13,
+    color: colors.textSecondary,
     marginBottom: spacing.md,
   },
-  apiErrorText: { color: colors.warning, fontSize: 12, fontWeight: '600' },
-  card: {
+  emptyText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    paddingVertical: spacing.md,
+  },
+  listCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
   },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.infoBg,
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    marginBottom: 8,
-  },
-  title: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-  desc: { fontSize: 12, color: colors.textSecondary, marginTop: 4, marginBottom: spacing.md, lineHeight: 18 },
-  infoRow: {
+  row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 12,
   },
-  infoLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
-  infoValue: { fontSize: 12, color: colors.textPrimary, fontWeight: '700', flex: 1, textAlign: 'right' },
-  sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
-  codeText: {
-    backgroundColor: '#0A101F',
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.sm,
-    color: colors.primary,
-    fontSize: 12,
-    lineHeight: 18,
+  rowLast: {
+    borderBottomWidth: 0,
   },
-  stateChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.sm },
-  chip: {
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  rowLabel: {
+    fontSize: 14,
+    color: colors.textPrimary,
+    fontWeight: '500',
   },
-  chipText: { fontSize: 11, fontWeight: '700', color: colors.textPrimary },
-  phaseItem: { fontSize: 12, color: colors.textSecondary, marginTop: 6, lineHeight: 18 },
+  rowValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  rowMeta: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    flex: 1,
+    textAlign: 'right',
+  },
+  summaryStrip: {
+    marginTop: spacing.md,
+    paddingHorizontal: 4,
+  },
+  summaryText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 20,
+  },
+  quoteBlock: {
+    borderLeftWidth: 2,
+    borderLeftColor: colors.textPrimary,
+    paddingLeft: spacing.md,
+    paddingVertical: 4,
+  },
+  quoteTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: 6,
+  },
+  quoteItem: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    lineHeight: 21,
+    marginTop: 6,
+  },
 });

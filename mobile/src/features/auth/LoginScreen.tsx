@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { API_PRESETS } from '@/core/config/env';
-import { colors, radius, spacing } from '@/core/theme/tokens';
+import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { brokerConfigSchema, loginSchema } from '@/core/utils/validators';
 import { useAuthStore } from './useAuthStore';
 
@@ -76,10 +76,11 @@ export function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Text style={styles.badge}>SMARTHOME IOT • LAB 3 (PHASE 0)</Text>
-          <Text style={styles.title}>Trung tâm Điều khiển</Text>
+          <Text style={styles.eyebrow}>SmartHome IoT · Lab 3</Text>
+          <Text style={styles.title}>Trung tâm Điều khiển Ngôi nhà</Text>
           <Text style={styles.subtitle}>
-            Kiến trúc Clean Architecture + MVVM kết nối EMQX Cloud WSS (:8084) & REST API
+            Giám sát môi trường, an ninh thời gian thực qua EMQX Cloud WSS và đồng bộ với mô phỏng
+            ESP32 Wokwi.
           </Text>
         </View>
 
@@ -101,7 +102,7 @@ export function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            placeholder="Nhập mật khẩu (mặc định seed: Admin123!)"
+            placeholder="Nhập mật khẩu (seed: Admin123!)"
             placeholderTextColor={colors.textMuted}
           />
 
@@ -115,7 +116,7 @@ export function LoginScreen() {
             placeholderTextColor={colors.textMuted}
           />
           <Text style={styles.hint}>
-            Lấy tại EMQX Cloud → Access Control → Authentication (khác với Admin123!)
+            Lấy tại EMQX Cloud → Access Control → Authentication (khác với Admin123!).
           </Text>
 
           <TouchableOpacity
@@ -124,14 +125,14 @@ export function LoginScreen() {
           >
             <Text style={styles.advancedToggleText}>
               {showAdvanced
-                ? '▾ Ẩn cấu hình Server & Broker'
-                : '▸ Cấu hình Render API URL & EMQX WSS'}
+                ? 'Ẩn cấu hình máy chủ & Broker'
+                : 'Cấu hình địa chỉ Server & EMQX WSS'}
             </Text>
           </TouchableOpacity>
 
           {showAdvanced ? (
             <View style={styles.advancedBox}>
-              <Text style={styles.label}>Chọn nhanh Backend API</Text>
+              <Text style={styles.label}>Chọn nhanh máy chủ API</Text>
               <View style={styles.presetRow}>
                 <TouchableOpacity
                   style={[
@@ -211,13 +212,13 @@ export function LoginScreen() {
             disabled={isLoading}
           >
             {isLoading ? (
-              <ActivityIndicator color={colors.bg} />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <Text style={styles.buttonText}>Đăng nhập & Kết nối IoT</Text>
             )}
           </TouchableOpacity>
 
-          <Text style={styles.apiPreview}>API đang gọi: {apiInput}</Text>
+          <Text style={styles.apiPreview}>API đang dùng: {apiInput}</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -226,24 +227,38 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  container: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+    maxWidth: 520,
+    width: '100%',
+    alignSelf: 'center',
+  },
   hero: { marginBottom: spacing.xl },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.infoBg,
-    color: colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    fontSize: 12,
-    fontWeight: '700',
+  eyebrow: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.accent,
     marginBottom: spacing.sm,
   },
-  title: { fontSize: 28, fontWeight: '800', color: colors.textPrimary },
-  subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 6, lineHeight: 20 },
+  title: {
+    fontFamily: typography.serif,
+    fontSize: 30,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    letterSpacing: -0.5,
+    lineHeight: 36,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
+    lineHeight: 22,
+  },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
@@ -251,63 +266,63 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     marginBottom: 6,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   input: {
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     color: colors.textPrimary,
     fontSize: 14,
   },
-  hint: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
-  advancedToggle: { marginTop: spacing.md, paddingVertical: 6 },
-  advancedToggleText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  hint: { fontSize: 12, color: colors.textSecondary, marginTop: 6, lineHeight: 17 },
+  advancedToggle: { marginTop: spacing.lg, paddingVertical: 4, alignSelf: 'flex-start' },
+  advancedToggleText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   advancedBox: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.xs,
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   presetRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   presetChip: {
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
   },
-  presetChipActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
-  presetText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  presetTextActive: { color: colors.primary },
+  presetChipActive: { borderColor: colors.textPrimary, backgroundColor: colors.textPrimary },
+  presetText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  presetTextActive: { color: colors.surface },
   errorBox: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
     borderRadius: radius.sm,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.danger,
+    padding: spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.danger,
   },
   errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   button: {
-    marginTop: spacing.lg,
+    marginTop: spacing.xl,
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
     paddingVertical: 14,
     alignItems: 'center',
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: colors.bg, fontSize: 15, fontWeight: '800' },
+  buttonText: { color: colors.surface, fontSize: 15, fontWeight: '700' },
   apiPreview: {
-    marginTop: spacing.sm,
-    fontSize: 11,
-    color: colors.textMuted,
+    marginTop: spacing.md,
+    fontSize: 12,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
 });

@@ -1,28 +1,46 @@
+import { Platform } from 'react-native';
+
 export const colors = {
-  bg: '#0B1120',
-  surface: '#111827',
-  surfaceElevated: '#1E293B',
-  border: '#334155',
-  textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  textMuted: '#64748B',
-  primary: '#38BDF8',
-  primaryDark: '#0284C7',
-  success: '#22C55E',
-  successBg: 'rgba(34, 197, 94, 0.14)',
-  warning: '#F59E0B',
-  warningBg: 'rgba(245, 158, 11, 0.14)',
-  danger: '#EF4444',
-  dangerBg: 'rgba(239, 68, 68, 0.16)',
-  infoBg: 'rgba(56, 189, 248, 0.14)',
+  // Medium / Substack / taste-skill Editorial Palette (92% neutral + 1 ink + 1 accent)
+  bg: '#FAF9F6',
+  surface: '#FFFFFF',
+  surfaceElevated: '#F3F2EE',
+  border: '#E6E4DD',
+  textPrimary: '#191919',
+  textSecondary: '#6B6B6B',
+  textMuted: '#8E8E8A',
+
+  // Primary ink & Editorial accents
+  primary: '#191919',
+  primaryDark: '#191919',
+  accent: '#FF6719',
+  accentBg: 'rgba(255, 103, 25, 0.09)',
+
+  // Semantic IoT states
+  success: '#1A8917',
+  successBg: 'rgba(26, 137, 23, 0.08)',
+  warning: '#D97706',
+  warningBg: 'rgba(217, 119, 6, 0.10)',
+  danger: '#C81E1E',
+  dangerBg: 'rgba(200, 30, 30, 0.08)',
+  infoBg: '#F3F2EE',
+} as const;
+
+export const typography = {
+  serif: Platform.select({
+    ios: 'Georgia',
+    android: 'serif',
+    web: 'Georgia, Cambria, "Times New Roman", serif',
+    default: 'serif',
+  }),
 } as const;
 
 export const spacing = {
   xs: 4,
   sm: 8,
   md: 12,
-  lg: 16,
-  xl: 24,
+  lg: 20,
+  xl: 28,
 } as const;
 
 export const radius = {

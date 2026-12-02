@@ -118,3 +118,14 @@
   - `docs/05-uml-react-native-arch.md#L133-L176`: Cấu trúc `core/`, `features/`, `navigation/` + `zod.safeParse()` + exponential backoff.
 - **Vấn đề kỹ thuật đã cải tiến so với v1:**
   - *Icon Bottom Tab sắc nét đa nền tảng:* Thay thế ký tự Emoji đơn sắc trên Linux/Web bằng icon SVG vector (`react-native-svg`) đổi màu theo `focused` trong `AppNavigator.tsx`.
+
+---
+
+### Bổ sung sau Phase 0 — Chuẩn hóa Editorial Taste UI (Medium + Substack + `taste-skill`)
+
+- **Luồng hiệu quả:** Khảo sát trực tiếp DOM/bố cục thật trên `medium.com` và `substack.com` kết hợp đọc chọn lọc tài liệu nguyên lý thiết kế (`system.md`, `cards.md`, `palettes.json`) rồi tổng hợp thành skill thuần React Native (`.agents/skills/editorial-taste-ui/SKILL.md`) giúp chuẩn hóa đồng nhất toàn bộ `mobile/` mà không kéo phình repo.
+- **Tài liệu & Tham chiếu đã lưu:**
+  - `references/specs/editorial-ui-references.md`
+  - `references/specs/substack-feed-reference.png`
+  - `.agents/skills/editorial-taste-ui/SKILL.md` (được gắn bắt buộc trong `AGENTS.md` mục 1.3 và `.agents/memory/PROJECT_CORE.md` mục 2 cho Phases 1–4).
+- **Vấn đề kỹ thuật / Bảo mật đã xử lý:** Gói `design-taste-frontend` cài từ `Leonxlnx/taste-skill` phát sinh cảnh báo bảo mật nghiêm trọng từ `skills.sh` trên `library/sites.json` kèm gần 40MB asset HTML không phục vụ React Native. Giải pháp: trích xuất duy nhất quy tắc thiết kế sạch vào `editorial-taste-ui` và xóa triệt để `.agents/skills/design-taste-frontend` cùng `skills-lock.json`.

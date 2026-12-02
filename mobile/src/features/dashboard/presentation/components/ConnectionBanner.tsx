@@ -29,6 +29,15 @@ export function ConnectionBanner({
 
   const deviceColor = deviceOnline ? colors.success : colors.danger;
 
+  const brokerLabel =
+    mqttStatus === 'CONNECTED'
+      ? 'Đã kết nối'
+      : mqttStatus === 'RECONNECTING'
+        ? 'Đang kết nối lại'
+        : mqttStatus === 'CONNECTING'
+          ? 'Đang kết nối'
+          : 'Ngắt kết nối';
+
   return (
     <View style={styles.card}>
       <View style={styles.row}>
@@ -36,7 +45,7 @@ export function ConnectionBanner({
           <View style={[styles.dot, { backgroundColor: brokerColor }]} />
           <View>
             <Text style={styles.label}>EMQX Broker WSS</Text>
-            <Text style={[styles.value, { color: brokerColor }]}>{mqttStatus}</Text>
+            <Text style={[styles.value, { color: brokerColor }]}>{brokerLabel}</Text>
           </View>
         </View>
 
@@ -47,7 +56,7 @@ export function ConnectionBanner({
           <View>
             <Text style={styles.label}>Thiết bị {deviceCode}</Text>
             <Text style={[styles.value, { color: deviceColor }]}>
-              {deviceOnline ? 'ONLINE (LWT)' : 'OFFLINE'}
+              {deviceOnline ? 'Online (LWT)' : 'Offline'}
             </Text>
           </View>
         </View>
@@ -64,7 +73,11 @@ export function ConnectionBanner({
         ) : null}
       </View>
 
-      {mqttError ? <Text style={styles.errorText}>{mqttError}</Text> : null}
+      {mqttError ? (
+        <View style={styles.errorRow}>
+          <Text style={styles.errorText}>{mqttError}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -76,13 +89,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   badgeGroup: {
     flexDirection: 'row',
@@ -90,32 +103,38 @@ const styles = StyleSheet.create({
     gap: 8,
     flex: 1,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   divider: { width: 1, height: 28, backgroundColor: colors.border },
-  label: { fontSize: 11, color: colors.textSecondary },
-  value: { fontSize: 12, fontWeight: '800', marginTop: 2 },
+  label: { fontSize: 12, color: colors.textSecondary },
+  value: { fontSize: 13, fontWeight: '700', marginTop: 2 },
   btnGroup: { flexDirection: 'row', gap: 6 },
   retryBtn: {
-    backgroundColor: colors.infoBg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.primary,
-    paddingHorizontal: 10,
+    borderColor: colors.border,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
   },
-  retryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  retryText: { color: colors.textPrimary, fontSize: 12, fontWeight: '600' },
   settingsBtn: {
-    backgroundColor: colors.warningBg,
+    backgroundColor: colors.accentBg,
     borderWidth: 1,
-    borderColor: colors.warning,
-    paddingHorizontal: 10,
+    borderColor: colors.accent,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
   },
-  settingsText: { color: colors.warning, fontSize: 12, fontWeight: '700' },
-  errorText: {
+  settingsText: { color: colors.accent, fontSize: 12, fontWeight: '600' },
+  errorRow: {
     marginTop: spacing.sm,
-    fontSize: 12,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  errorText: {
+    fontSize: 13,
     color: colors.warning,
+    lineHeight: 18,
   },
 });

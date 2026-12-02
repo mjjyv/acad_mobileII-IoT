@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { API_PRESETS } from '@/core/config/env';
-import { colors, radius, spacing } from '@/core/theme/tokens';
+import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
@@ -67,17 +67,40 @@ export function SettingsScreen() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>Tài khoản</Text>
-        <Text style={styles.info}>{user?.fullName || 'Chủ nhà'}</Text>
-        <Text style={styles.sub}>{user?.email}</Text>
-        <Text style={styles.sub}>Trạng thái MQTT: {mqttStatus}</Text>
+      <Text style={styles.pageTitle}>Tài khoản & Kết nối</Text>
+
+      <View style={styles.sectionCard}>
+        <View style={styles.accountRow}>
+          <Text style={styles.rowLabel}>Chủ nhà</Text>
+          <Text style={styles.rowValue}>{user?.fullName || 'Chủ nhà'}</Text>
+        </View>
+        <View style={styles.accountRow}>
+          <Text style={styles.rowLabel}>Email</Text>
+          <Text style={styles.rowMeta}>{user?.email}</Text>
+        </View>
+        <View style={[styles.accountRow, styles.rowLast]}>
+          <Text style={styles.rowLabel}>Trạng thái MQTT</Text>
+          <Text
+            style={[
+              styles.rowValue,
+              {
+                color:
+                  mqttStatus === 'CONNECTED'
+                    ? colors.success
+                    : mqttStatus === 'RECONNECTING'
+                      ? colors.warning
+                      : colors.danger,
+              },
+            ]}
+          >
+            {mqttStatus === 'CONNECTED' ? 'Đã kết nối' : mqttStatus}
+          </Text>
+        </View>
         {mqttError ? <Text style={styles.mqttErr}>{mqttError}</Text> : null}
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Kết nối Server & EMQX Cloud WSS</Text>
-
+      <Text style={styles.sectionTitle}>Cấu hình máy chủ & EMQX Cloud WSS</Text>
+      <View style={styles.formCard}>
         <Text style={styles.label}>Chọn nhanh API Preset</Text>
         <View style={styles.presetRow}>
           <TouchableOpacity
@@ -156,7 +179,7 @@ export function SettingsScreen() {
       </View>
 
       <TouchableOpacity style={styles.logoutBtn} onPress={() => void logout()}>
-        <Text style={styles.logoutText}>Đăng xuất</Text>
+        <Text style={styles.logoutText}>Đăng xuất khỏi tài khoản</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -164,37 +187,79 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  container: { padding: spacing.lg, paddingBottom: 32 },
-  card: {
+  container: {
+    padding: spacing.lg,
+    paddingBottom: 40,
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  pageTitle: {
+    fontFamily: typography.serif,
+    fontSize: 26,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: spacing.lg,
+    letterSpacing: -0.4,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
+  },
+  sectionCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowLast: { borderBottomWidth: 0 },
+  rowLabel: { fontSize: 14, color: colors.textPrimary, fontWeight: '500' },
+  rowValue: { fontSize: 14, color: colors.textPrimary, fontWeight: '700' },
+  rowMeta: { fontSize: 14, color: colors.textSecondary },
+  mqttErr: {
+    fontSize: 13,
+    color: colors.warning,
+    paddingBottom: 12,
+    lineHeight: 18,
+  },
+  formCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
   },
-  title: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
-  info: { fontSize: 16, fontWeight: '700', color: colors.primary },
-  sub: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
-  mqttErr: { fontSize: 12, color: colors.warning, marginTop: 6, fontWeight: '600' },
   presetRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   presetChip: {
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
   },
-  presetChipActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
-  presetText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  presetTextActive: { color: colors.primary },
+  presetChipActive: { borderColor: colors.textPrimary, backgroundColor: colors.textPrimary },
+  presetText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  presetTextActive: { color: colors.surface },
   label: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-    marginBottom: 4,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+    marginBottom: 6,
   },
   input: {
     backgroundColor: colors.surfaceElevated,
@@ -202,25 +267,25 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.sm,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 10,
     color: colors.textPrimary,
-    fontSize: 13,
+    fontSize: 14,
   },
   primaryBtn: {
-    marginTop: spacing.lg,
+    marginTop: spacing.xl,
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: colors.bg, fontWeight: '800', fontSize: 14 },
-  logoutBtn: {
-    backgroundColor: colors.dangerBg,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
     paddingVertical: 13,
     alignItems: 'center',
   },
-  logoutText: { color: colors.danger, fontWeight: '800', fontSize: 14 },
+  primaryBtnText: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  logoutBtn: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: radius.full,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  logoutText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
 });
