@@ -53,6 +53,13 @@
       "attrs": { "value": "950" }
     },
     {
+      "type": "wokwi-gas-sensor",
+      "id": "gas_mq2",
+      "top": 290,
+      "left": 60,
+      "attrs": { "ppm": "250" }
+    },
+    {
       "type": "wokwi-membrane-keypad",
       "id": "keypad",
       "top": -250,
@@ -95,6 +102,20 @@
       "attrs": { "value": "220" }
     },
     {
+      "type": "wokwi-neopixel",
+      "id": "led_rgb",
+      "top": -110,
+      "left": 450,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo_shade",
+      "top": -10,
+      "left": 430,
+      "attrs": { "horn": "single" }
+    },
+    {
       "type": "wokwi-text",
       "id": "lbl_oled",
       "top": -250,
@@ -124,6 +145,13 @@
     },
     {
       "type": "wokwi-text",
+      "id": "lbl_gas",
+      "top": 375,
+      "left": 45,
+      "attrs": { "text": "Gas MQ2 (VP/36)" }
+    },
+    {
+      "type": "wokwi-text",
       "id": "lbl_keypad",
       "top": -280,
       "left": 270,
@@ -149,6 +177,20 @@
       "top": 115,
       "left": 410,
       "attrs": { "text": "Relay (GPIO23)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_rgb",
+      "top": -135,
+      "left": 420,
+      "attrs": { "text": "Light RGB (GPIO2)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_servo",
+      "top": -35,
+      "left": 425,
+      "attrs": { "text": "Shade Servo (GPIO15)" }
     }
   ],
   "connections": [
@@ -181,6 +223,10 @@
     [ "pot_ups:GND", "esp:GND.1", "black", [ "v0" ] ],
     [ "pot_ups:SIG", "esp:32", "purple", [ "v0" ] ],
 
+    [ "gas_mq2:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "gas_mq2:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "gas_mq2:AOUT", "esp:VP", "orange", [ "v0" ] ],
+
     [ "sw_door1:1", "esp:GND.3", "black", [ "v0" ] ],
     [ "sw_door1:2", "esp:25", "gold", [ "v0" ] ],
 
@@ -202,7 +248,15 @@
     [ "relay:COM", "esp:5V", "red", [ "v0" ] ],
     [ "relay:NO", "led_load:A", "orange", [ "v0" ] ],
     [ "led_load:C", "r_load:1", "black", [ "v0" ] ],
-    [ "r_load:2", "esp:GND.2", "black", [ "v0" ] ]
+    [ "r_load:2", "esp:GND.2", "black", [ "v0" ] ],
+
+    [ "led_rgb:VDD", "esp:5V", "red", [ "v0" ] ],
+    [ "led_rgb:VSS", "esp:GND.2", "black", [ "v0" ] ],
+    [ "led_rgb:DIN", "esp:2", "violet", [ "v0" ] ],
+
+    [ "servo_shade:V+", "esp:5V", "red", [ "v0" ] ],
+    [ "servo_shade:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "servo_shade:PWM", "esp:15", "cyan", [ "v0" ] ]
   ],
   "dependencies": {}
 }

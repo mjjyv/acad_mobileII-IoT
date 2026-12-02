@@ -6,3 +6,5 @@ Adafruit SSD1306
 DHT sensor library
 Adafruit Unified Sensor
 Keypad
+Adafruit NeoPixel
+ESP32Servo

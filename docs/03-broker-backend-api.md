@@ -65,12 +65,16 @@ flowchart TD
 | Topic (`{code}` = `ESP32_SH_01`) | Chiều truyền | QoS | Retain | Mô tả & Schema JSON |
 | :--- | :--- | :---: | :---: | :--- |
 | `smarthome/{code}/status` | ESP32 $\rightarrow$ Broker | `1` | `true` | LWT (`"offline"`) và Birth message (`"online"`). Client mới biết ngay trạng thái sống của ESP32. |
-| `smarthome/{code}/telemetry` | ESP32 $\rightarrow$ Broker | `0` / `1` | `false` | Gửi mỗi 5s: `temperature`, `humidity`, `pm25`, `soilMoisture`, `distanceCm`, `upsVoltage`, `door1Open`, `door2Open`, `securityArmed`, `relayState`. |
-| `smarthome/{code}/alerts` | ESP32 $\rightarrow$ Broker | `1` | `false` | Sự kiện khẩn từ `xAlertQueue` (`INTRUSION`, `POWER_LOSS`, `HIGH_PM25`). |
+| `smarthome/{code}/telemetry` | ESP32 $\rightarrow$ Broker | `0` / `1` | `false` | Gửi mỗi 5s: `temperature`, `humidity`, `pm25`, `soilMoisture`, `distanceCm`, `upsVoltage`, `gasPpm`, `door1Open`, `door2Open`, `securityArmed`, `relayState`, `light`, `shadePercent`. |
+| `smarthome/{code}/alerts` | ESP32 $\rightarrow$ Broker | `1` | `false` | Sự kiện khẩn từ `xAlertQueue` (`INTRUSION`, `POWER_LOSS`, `HIGH_PM25`, `GAS_LEAK`). |
 | `smarthome/{code}/state/relay` | ESP32 $\rightarrow$ Broker | `1` | `true` | Trạng thái thực tế của Relay (`{"relayState": true}`). |
 | `smarthome/{code}/state/security` | ESP32 $\rightarrow$ Broker | `1` | `true` | Trạng thái thực tế chế độ An ninh (`{"securityArmed": true}`). |
+| `smarthome/{code}/state/light` | ESP32 $\rightarrow$ Broker | `1` | `true` | Trạng thái đèn NeoPixel (`{"lightOn": true, "brightness": 80, "mode": "WARM"}`). |
+| `smarthome/{code}/state/shade` | ESP32 $\rightarrow$ Broker | `1` | `true` | Trạng thái góc mở Rèm/Cổng Servo (`{"shadePercent": 100}`). |
 | `smarthome/{code}/cmd/relay` | App/Server $\rightarrow$ ESP32 | `1` | `false` | Lệnh đóng/ngắt Relay (`{"relayState": true, "manualOverride": true}`). |
 | `smarthome/{code}/cmd/security` | App/Server $\rightarrow$ ESP32 | `1` | `false` | Lệnh bật/tắt chế độ chống trộm (`{"securityArmed": false}`). |
+| `smarthome/{code}/cmd/light` | App/Server $\rightarrow$ ESP32 | `1` | `false` | Lệnh đèn RGB (`{"lightOn": true, "brightness": 80, "mode": "WARM"|"NEUTRAL"|"COOL"}`). |
+| `smarthome/{code}/cmd/shade` | App/Server $\rightarrow$ ESP32 | `1` | `false` | Lệnh kéo Rèm/Cổng Servo (`{"shadePercent": 0..100}`). |
 | `smarthome/{code}/keypad/request` | ESP32 $\rightarrow$ Server | `1` | `false` | Gửi mã PIN 4 số từ Keypad (`{"deviceCode": "ESP32_SH_01", "pinCode": "2580"}`). |
 | `smarthome/{code}/keypad/response` | Server $\rightarrow$ ESP32 | `1` | `false` | Kết quả xác thực PIN (`{"authenticated": true, "locked": false, "message": "..."}`). |
 

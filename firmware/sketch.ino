@@ -8,6 +8,8 @@
 #include <Adafruit_SSD1306.h>
 #include <DHT.h>
 #include <Keypad.h>
+#include <Adafruit_NeoPixel.h>
+#include <ESP32Servo.h>
 #include <esp_task_wdt.h>
 #include <esp_idf_version.h>
 
@@ -37,9 +39,12 @@ const char* OFFLINE_FALLBACK_PIN = "2580";
 #define PIN_SOIL_ADC  34  // ADC1_CH6 (Input-only, an toàn khi bật Wi-Fi)
 #define PIN_PM25_ADC  35  // ADC1_CH7 (Input-only, an toàn khi bật Wi-Fi)
 #define PIN_UPS_ADC   32  // ADC1_CH4 (An toàn khi bật Wi-Fi)
+#define PIN_GAS_ADC   36  // VP / ADC1_CH0 (Input-only, MQ2 Gas/Khói an toàn Wi-Fi)
 #define PIN_DOOR_1    25  // Slide Switch 1 (INPUT_PULLUP: LOW = Đóng, HIGH = Mở)
 #define PIN_DOOR_2    27  // Slide Switch 2 (INPUT_PULLUP: LOW = Đóng, HIGH = Mở)
 #define PIN_RELAY     23  // Relay Module 1-Channel (Active HIGH)
+#define PIN_NEOPIXEL  2   // WS2812B NeoPixel RGB Light (Nhóm 1: Dimming + Color Mode)
+#define PIN_SERVO     15  // Servo Motor 0..180° (Nhóm 4: Rèm / Cổng 0..100%)
 
 // ============================================================================
 // CẤU HÌNH KEYPAD 3x4 TRÊN WOKWI MEMBRANE KEYPAD 4x4 (C4 bỏ trống)
@@ -62,6 +67,8 @@ Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 const int   SOIL_DRY_THRESHOLD      = 30;    // < 30% tự bật bơm
 const int   SOIL_WET_THRESHOLD      = 45;    // >= 45% tự tắt bơm (Hysteresis)
 const int   PM25_ALERT_THRESHOLD    = 150;   // > 150 ug/m3 cảnh báo không khí ô nhiễm
+const int   GAS_ALERT_THRESHOLD     = 600;   // > 600 ppm cảnh báo rò rỉ Gas / Khói
+const int   GAS_RECOVER_THRESHOLD   = 450;   // <= 450 ppm phục hồi bình thường
 const float UPS_LOW_THRESHOLD_V     = 3.30f; // < 3.3V cảnh báo mất điện lưới
 const float UPS_RECOVER_THRESHOLD_V = 3.60f; // >= 3.6V phục hồi bình thường
 const unsigned long TELEMETRY_INTERVAL_MS = 5000;
@@ -78,15 +85,22 @@ struct SystemState {
   int   soilMoisture;
   float distanceCm;
   float upsVoltage;
+  int   gasPpm;
   bool  door1Open;
   bool  door2Open;
   bool  relayState;
   bool  manualRelayOverride;
   bool  securityArmed;
+  bool  lightOn;
+  uint8_t lightBrightness; // 0..100
+  char  lightMode[12];     // WARM | NEUTRAL | COOL
+  uint8_t shadePercent;    // 0..100
   bool  wifiConnected;
   bool  mqttConnected;
   bool  relayStateDirty;
   bool  securityStateDirty;
+  bool  lightStateDirty;
+  bool  shadeStateDirty;
   char  pinBuffer[5];
   uint8_t pinLen;
   uint8_t offlineFailCount;
@@ -107,9 +121,10 @@ struct PinVerifyReq {
 };
 
 SystemState g_state = {
-  28.5f, 65.0f, 58, 55, 120.0f, 3.9f,
+  28.5f, 65.0f, 58, 55, 120.0f, 3.9f, 220,
   false, false, false, false, true,
-  false, false, false, false,
+  false, 80, "NEUTRAL", 0,
+  false, false, false, false, false, false,
   "", 0, 0, 0, 0, "", 0
 };
 
@@ -119,6 +134,8 @@ QueueHandle_t     xPinQueue    = NULL;
 
 DHT dht(PIN_DHT, DHT22);
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
+Adafruit_NeoPixel neoPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
+Servo shadeServo;
 WiFiClientSecure espClient;
 PubSubClient mqtt(espClient);
 
@@ -136,6 +153,46 @@ void applyRelayLocked(bool state, bool manualOverride) {
   g_state.manualRelayOverride = manualOverride;
   digitalWrite(PIN_RELAY, state ? HIGH : LOW);
   g_state.relayStateDirty = true;
+}
+
+void applyLightLocked(bool on, int brightness, const char* mode) {
+  int bri = constrain(brightness, 0, 100);
+  const char* normalizedMode = "NEUTRAL";
+  if (mode && (strcmp(mode, "WARM") == 0 || strcmp(mode, "warm") == 0)) {
+    normalizedMode = "WARM";
+  } else if (mode && (strcmp(mode, "COOL") == 0 || strcmp(mode, "cool") == 0)) {
+    normalizedMode = "COOL";
+  }
+
+  g_state.lightOn = on;
+  g_state.lightBrightness = (uint8_t)bri;
+  strncpy(g_state.lightMode, normalizedMode, sizeof(g_state.lightMode) - 1);
+  g_state.lightMode[sizeof(g_state.lightMode) - 1] = '\0';
+  g_state.lightStateDirty = true;
+
+  if (!on || bri == 0) {
+    neoPixel.setPixelColor(0, 0);
+  } else {
+    uint8_t baseR = 255, baseG = 244, baseB = 220; // NEUTRAL
+    if (strcmp(normalizedMode, "WARM") == 0) {
+      baseR = 255; baseG = 170; baseB = 60;
+    } else if (strcmp(normalizedMode, "COOL") == 0) {
+      baseR = 200; baseG = 235; baseB = 255;
+    }
+    uint8_t r = (uint8_t)((baseR * bri) / 100);
+    uint8_t g = (uint8_t)((baseG * bri) / 100);
+    uint8_t b = (uint8_t)((baseB * bri) / 100);
+    neoPixel.setPixelColor(0, neoPixel.Color(r, g, b));
+  }
+  neoPixel.show();
+}
+
+void applyShadeLocked(int percent) {
+  int pct = constrain(percent, 0, 100);
+  g_state.shadePercent = (uint8_t)pct;
+  g_state.shadeStateDirty = true;
+  int angle = map(pct, 0, 100, 0, 180);
+  shadeServo.write(angle);
 }
 
 void enqueueAlert(const char* type, const char* severity, const char* msg) {
@@ -177,6 +234,20 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
       g_state.securityStateDirty = true;
       setOledBannerLocked(armed ? "SEC: ARMED" : "SEC: DISARMED", 2500);
       Serial.printf("[SECURITY] Remote -> %s\n", armed ? "ARMED" : "DISARMED");
+    } else if (t.endsWith("/cmd/light")) {
+      bool on = doc["lightOn"].is<bool>() ? doc["lightOn"].as<bool>() : g_state.lightOn;
+      int bri = doc["brightness"].is<int>() ? doc["brightness"].as<int>() : (int)g_state.lightBrightness;
+      const char* mode = doc["mode"] | g_state.lightMode;
+      applyLightLocked(on, bri, mode);
+      setOledBannerLocked(on ? "CMD: LIGHT ON" : "CMD: LIGHT OFF", 2500);
+      Serial.printf("[LIGHT] Remote -> on=%d bri=%d%% mode=%s\n", on, g_state.lightBrightness, g_state.lightMode);
+    } else if (t.endsWith("/cmd/shade")) {
+      int pct = doc["shadePercent"].is<int>() ? doc["shadePercent"].as<int>() : (int)g_state.shadePercent;
+      applyShadeLocked(pct);
+      char msg[22];
+      snprintf(msg, sizeof(msg), "SHADE: %d%%", g_state.shadePercent);
+      setOledBannerLocked(msg, 2500);
+      Serial.printf("[SHADE] Remote -> %d%%\n", g_state.shadePercent);
     } else if (t.endsWith("/keypad/response")) {
       bool ok = doc["authenticated"] | false;
       bool locked = doc["locked"] | false;
@@ -298,11 +369,12 @@ void TaskFastIO(void* pvParameters) {
 }
 
 // ============================================================================
-// TASK 2 (CORE 1): ĐỌC CẢM BIẾN DHT22, HC-SR04, 3x ADC1 & TỰ ĐỘNG HÓA (2000ms)
+// TASK 2 (CORE 1): ĐỌC CẢM BIẾN DHT22, HC-SR04, 4x ADC1 (bao gồm Gas MQ2) (2000ms)
 // ============================================================================
 void TaskSensors(void* pvParameters) {
-  bool upsAlertSent = false;
+  bool upsAlertSent  = false;
   bool pm25AlertSent = false;
+  bool gasAlertSent  = false;
 
   for (;;) {
     float t = dht.readTemperature();
@@ -311,6 +383,7 @@ void TaskSensors(void* pvParameters) {
     int rawSoil = analogRead(PIN_SOIL_ADC);
     int rawPM25 = analogRead(PIN_PM25_ADC);
     int rawUPS  = analogRead(PIN_UPS_ADC);
+    int rawGas  = analogRead(PIN_GAS_ADC);
 
     // Đo khoảng cách HC-SR04 (timeout 25ms ~ 4.2m)
     digitalWrite(PIN_TRIG, LOW);
@@ -324,6 +397,7 @@ void TaskSensors(void* pvParameters) {
     int soilPct = map(rawSoil, 0, 4095, 0, 100);
     int pm25Val = map(rawPM25, 0, 4095, 0, 500);
     float upsV  = (rawUPS / 4095.0f) * 4.2f;
+    int gasVal  = map(rawGas, 0, 4095, 0, 1000);
 
     if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
       if (!isnan(t)) g_state.temperature = t;
@@ -331,6 +405,7 @@ void TaskSensors(void* pvParameters) {
       g_state.soilMoisture = soilPct;
       g_state.pm25 = pm25Val;
       g_state.upsVoltage = upsV;
+      g_state.gasPpm = gasVal;
       if (duration > 0) g_state.distanceCm = dist;
 
       // Tự động tưới với Hysteresis (< 30% bật, >= 45% tắt) khi không ép lệnh tay
@@ -364,6 +439,16 @@ void TaskSensors(void* pvParameters) {
         pm25AlertSent = false;
       }
 
+      // Cảnh báo rò rỉ khí Gas / Khói MQ2 vượt ngưỡng (> 600 ppm)
+      if (gasVal > GAS_ALERT_THRESHOLD && !gasAlertSent) {
+        enqueueAlert("GAS_LEAK", "CRITICAL", "Canh bao: Phat hien ro ri khi Gas / Khoi nguy hiem!");
+        setOledBannerLocked("ALERT: GAS LEAK!", 3000);
+        gasAlertSent = true;
+        Serial.printf("[ALERT] High Gas MQ2: %d ppm\n", gasVal);
+      } else if (gasVal <= GAS_RECOVER_THRESHOLD) {
+        gasAlertSent = false;
+      }
+
       xSemaphoreGive(xSensorMutex);
     }
 
@@ -392,15 +477,16 @@ void TaskOLED(void* pvParameters) {
                    snap.temperature,
                    snap.humidity,
                    snap.mqttConnected ? "MQTT" : (snap.wifiConnected ? "WIFI" : "OFF "));
-    display.printf("PM25:%3d  Soil:%3d%%\n", snap.pm25, snap.soilMoisture);
-    display.printf("Dist:%3.0fcm UPS:%.2fV\n", snap.distanceCm, snap.upsVoltage);
-    display.printf("D1:%s D2:%s R:%s\n",
-                   snap.door1Open ? "OPN" : "CLS",
-                   snap.door2Open ? "OPN" : "CLS",
-                   snap.relayState ? "ON " : "OFF");
+    display.printf("P:%3d S:%2d%% G:%4d\n", snap.pm25, snap.soilMoisture, snap.gasPpm);
+    display.printf("D:%3.0f U:%.1fV Sh:%3d%%\n", snap.distanceCm, snap.upsVoltage, snap.shadePercent);
+    display.printf("1:%c 2:%c R:%d L:%3d%%\n",
+                   snap.door1Open ? 'O' : 'C',
+                   snap.door2Open ? 'O' : 'C',
+                   snap.relayState ? 1 : 0,
+                   snap.lightOn ? snap.lightBrightness : 0);
 
-    display.drawFastHLine(0, 36, 128, SSD1306_WHITE);
-    display.setCursor(0, 42);
+    display.drawFastHLine(0, 35, 128, SSD1306_WHITE);
+    display.setCursor(0, 41);
 
     if (now < snap.keypadLockedUntil) {
       unsigned long secLeft = (snap.keypadLockedUntil - now + 999) / 1000;
@@ -411,7 +497,7 @@ void TaskOLED(void* pvParameters) {
     } else if (now < snap.oledStatusUntil && snap.oledStatusMsg[0] != '\0') {
       display.print(snap.oledStatusMsg);
     } else {
-      display.printf("SEC: %s", snap.securityArmed ? "ARMED" : "DISARMED");
+      display.printf("SEC:%s %s", snap.securityArmed ? "ARMED" : "DISARM", snap.lightMode);
     }
 
     display.setCursor(0, 54);
@@ -426,7 +512,7 @@ void TaskOLED(void* pvParameters) {
 // ============================================================================
 // TASK 4 (CORE 0): WI-FI & ĐỒNG BỘ MQTT BROKER (Non-blocking)
 // ============================================================================
-void publishRetainedState(const char* subtopic, const char* key, bool val) {
+void publishRetainedBool(const char* subtopic, const char* key, bool val) {
   JsonDocument doc;
   doc[key] = val;
   char buf[96];
@@ -435,18 +521,37 @@ void publishRetainedState(const char* subtopic, const char* key, bool val) {
   mqtt.publish(fullTopic.c_str(), (const uint8_t*)buf, len, true);
 }
 
+void publishRetainedLight(bool on, uint8_t brightness, const char* mode) {
+  JsonDocument doc;
+  doc["lightOn"] = on;
+  doc["brightness"] = brightness;
+  doc["mode"] = mode;
+  char buf[128];
+  size_t len = serializeJson(doc, buf, sizeof(buf));
+  String fullTopic = String("smarthome/") + DEVICE_CODE + "/state/light";
+  mqtt.publish(fullTopic.c_str(), (const uint8_t*)buf, len, true);
+}
+
+void publishRetainedShade(uint8_t shadePercent) {
+  JsonDocument doc;
+  doc["shadePercent"] = shadePercent;
+  char buf[96];
+  size_t len = serializeJson(doc, buf, sizeof(buf));
+  String fullTopic = String("smarthome/") + DEVICE_CODE + "/state/shade";
+  mqtt.publish(fullTopic.c_str(), (const uint8_t*)buf, len, true);
+}
+
 void TaskCloudSync(void* pvParameters) {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   // Kích hoạt TLS cho EMQX Cloud Serverless (:8883) + nới timeout handshake trên mô phỏng Wokwi
-  // Có thể thay bằng espClient.setCACert(EMQX_ROOT_CA) để kiểm tra chứng chỉ chặt chẽ
   espClient.setInsecure();
   espClient.setHandshakeTimeout(30);
   espClient.setTimeout(15);
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(1024);
   mqtt.setKeepAlive(15);
 
   unsigned long lastWifiAttempt = 0;
@@ -485,10 +590,12 @@ void TaskCloudSync(void* pvParameters) {
           mqtt.subscribe((String("smarthome/") + DEVICE_CODE + "/cmd/#").c_str(), 1);
           mqtt.subscribe((String("smarthome/") + DEVICE_CODE + "/keypad/response").c_str(), 1);
 
-          // Đánh dấu đồng bộ trạng thái Retain ngay khi vừa kết nối
+          // Đánh dấu đồng bộ toàn bộ trạng thái Retain ngay khi vừa kết nối
           if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
             g_state.relayStateDirty = true;
             g_state.securityStateDirty = true;
+            g_state.lightStateDirty = true;
+            g_state.shadeStateDirty = true;
             xSemaphoreGive(xSensorMutex);
           }
         } else {
@@ -504,8 +611,14 @@ void TaskCloudSync(void* pvParameters) {
     bool mqttOk = (wifiOk && mqtt.connected());
     bool publishRelay = false;
     bool publishSecurity = false;
+    bool publishLight = false;
+    bool publishShade = false;
     bool relayVal = false;
     bool secVal = true;
+    bool lightOnVal = false;
+    uint8_t lightBriVal = 80;
+    char lightModeVal[12] = "NEUTRAL";
+    uint8_t shadeVal = 0;
 
     if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(15)) == pdTRUE) {
       g_state.wifiConnected = wifiOk;
@@ -521,19 +634,37 @@ void TaskCloudSync(void* pvParameters) {
           secVal = g_state.securityArmed;
           g_state.securityStateDirty = false;
         }
+        if (g_state.lightStateDirty) {
+          publishLight = true;
+          lightOnVal = g_state.lightOn;
+          lightBriVal = g_state.lightBrightness;
+          strncpy(lightModeVal, g_state.lightMode, sizeof(lightModeVal));
+          g_state.lightStateDirty = false;
+        }
+        if (g_state.shadeStateDirty) {
+          publishShade = true;
+          shadeVal = g_state.shadePercent;
+          g_state.shadeStateDirty = false;
+        }
       }
       xSemaphoreGive(xSensorMutex);
     }
 
     if (mqttOk) {
       if (publishRelay) {
-        publishRetainedState("/state/relay", "relayState", relayVal);
+        publishRetainedBool("/state/relay", "relayState", relayVal);
       }
       if (publishSecurity) {
-        publishRetainedState("/state/security", "securityArmed", secVal);
+        publishRetainedBool("/state/security", "securityArmed", secVal);
+      }
+      if (publishLight) {
+        publishRetainedLight(lightOnVal, lightBriVal, lightModeVal);
+      }
+      if (publishShade) {
+        publishRetainedShade(shadeVal);
       }
 
-      // 1. Ưu tiên xử lý hàng đợi cảnh báo khẩn cấp (QoS 1 thông qua PubSubClient hoặc publish trực tiếp)
+      // 1. Ưu tiên xử lý hàng đợi cảnh báo khẩn cấp
       while (xQueueReceive(xAlertQueue, &ev, 0) == pdTRUE) {
         JsonDocument doc;
         doc["deviceCode"] = DEVICE_CODE;
@@ -577,14 +708,22 @@ void TaskCloudSync(void* pvParameters) {
         sensors["soilMoisture"] = snap.soilMoisture;
         sensors["distanceCm"]   = roundf(snap.distanceCm * 10.0f) / 10.0f;
         sensors["upsVoltage"]   = roundf(snap.upsVoltage * 100.0f) / 100.0f;
+        sensors["gasPpm"]       = snap.gasPpm;
 
         JsonObject sec = doc["security"].to<JsonObject>();
         sec["door1Open"]     = snap.door1Open;
         sec["door2Open"]     = snap.door2Open;
         sec["securityArmed"] = snap.securityArmed;
-        doc["relayState"]    = snap.relayState;
 
-        char buf[384];
+        JsonObject light = doc["light"].to<JsonObject>();
+        light["on"]         = snap.lightOn;
+        light["brightness"] = snap.lightBrightness;
+        light["mode"]       = snap.lightMode;
+
+        doc["relayState"]   = snap.relayState;
+        doc["shadePercent"] = snap.shadePercent;
+
+        char buf[512];
         size_t len = serializeJson(doc, buf, sizeof(buf));
         String telTopic = String("smarthome/") + DEVICE_CODE + "/telemetry";
         mqtt.publish(telTopic.c_str(), (const uint8_t*)buf, len, false);
@@ -601,7 +740,7 @@ void TaskCloudSync(void* pvParameters) {
 // ============================================================================
 void setup() {
   Serial.begin(115200);
-  Serial.println("\n=== SMARTHOME IOT ESP32 (FREERTOS + MQTT) ===");
+  Serial.println("\n=== SMARTHOME IOT ESP32 (FREERTOS + MQTT + PHASE A EXPANSION) ===");
 
   pinMode(PIN_TRIG, OUTPUT);
   pinMode(PIN_ECHO, INPUT);
@@ -609,6 +748,15 @@ void setup() {
   pinMode(PIN_DOOR_2, INPUT_PULLUP);
   pinMode(PIN_RELAY, OUTPUT);
   digitalWrite(PIN_RELAY, LOW);
+
+  neoPixel.begin();
+  neoPixel.clear();
+  neoPixel.show();
+
+  ESP32PWM::allocateTimer(0);
+  shadeServo.setPeriodHertz(50);
+  shadeServo.attach(PIN_SERVO, 500, 2400);
+  shadeServo.write(0);
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   dht.begin();

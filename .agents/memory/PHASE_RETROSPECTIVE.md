@@ -85,3 +85,14 @@
 - **Vấn đề kỹ thuật đã giải quyết:**
   - *Tránh rủi ro 3D WebGL trên Expo Go:* Thay thế ý tưởng 3D nặng bằng `SmartHomeVisualCard` 2.5D Isometric dựng trên `react-native-svg` sẵn có, vừa trực quan hóa mọi cảm biến (2 cửa, đèn Relay, bụi PM2.5, đất, HC-SR04, UPS) vừa cho thao tác chạm nhanh.
   - *Stale cache khi fallback polling:* Xóa Redis key `device:${code}:latest` ngay trong `POST /control` và `POST /scenes/:sceneId` để `/latest` phản ánh trạng thái mới ngay lập tức.
+
+
+---
+
+### Phase A: Mở rộng Phần cứng & Firmware Lab 1 (`2026-12-02`)
+- **Luồng làm việc hiệu quả nhất:** Tra cứu trước tên chân chính thức trên `docs.wokwi.com` (`esp:VP` cho GPIO36 ADC1, `AOUT`/`VDD`/`DIN`/`PWM`, và giá trị mặc định `ppm = 400` của `wokwi-gas-sensor`) để tránh lỗi dây nối hoặc cảnh báo giả ngay lúc boot Wokwi.
+- **Trích dẫn tài liệu đã khai thác:**
+  - `docs/02-hardware-wokwi.md#L26-L44`: Quy hoạch pinout trống an toàn tránh xung đột ADC2 Wi-Fi.
+  - `references/updates/2026-12-02-master-rebuild-plan.md`: Khóa đúng 3 linh kiện mở rộng khả thi (`NeoPixel`, `Servo`, `Gas MQ2`).
+- **Vấn đề kỹ thuật đã phòng ngừa:**
+  - *Báo động giả `wokwi-gas-sensor` lúc boot & tràn buffer PubSubClient:* Đặt `"attrs": { "ppm": "250" }`, nối `VCC -> esp:3V3` khớp ngưỡng ADC 3.3V, đặt ngưỡng cảnh báo `> 600 ppm` (phục hồi `<= 450 ppm`), và tăng `mqtt.setBufferSize(1024)` cùng `char buf[512]` cho gói Telemetry mở rộng.

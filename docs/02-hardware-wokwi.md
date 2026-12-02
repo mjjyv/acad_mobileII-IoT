@@ -18,6 +18,9 @@ Mọi mã định danh `type` dưới đây tuân thủ đặc tả từ điển
 | **8** | Cảm biến từ tính Hall (x2) | 2x `wokwi-slide-switch` | Công tắc gạt 3 chân (SPDT) giả lập trạng thái đóng (`LOW`) / mở (`HIGH`) cho cửa chính và cửa sổ. |
 | **9** | Keypad 3x4 SMD | `wokwi-membrane-keypad` | Wokwi dùng bàn phím ma trận chuẩn 4x4 (`R1..R4`, `C1..C4`). Nối 7 chân `R1..R4` và `C1..C3`, **bỏ trống `C4`** để chạy đúng cấu hình 3x4 (`1-9, *, 0, #`). |
 | **10** | Module Relay mini 1 kênh | `wokwi-relay-module` | Đóng ngắt tiếp điểm ảo kèm LED báo trạng thái tải (mắc thêm `wokwi-led` + `wokwi-resistor` 220Ω ở chân `NO` để quan sát tải). |
+| **11** | Cảm biến Khí Gas / Khói MQ2 *(Mở rộng Phase A)* | `wokwi-gas-sensor` | Xuất tín hiệu Analog (`AOUT`) vào `ADC1_CH0` (`VP / GPIO 36`), cảnh báo `GAS_LEAK` khi vượt `600 ppm`. |
+| **12** | Đèn chiếu sáng RGB thông minh *(Mở rộng Phase A)* | `wokwi-neopixel` | LED WS2812B điều khiển qua 1 chân Data (`GPIO 2`): Bật/Tắt, Dimming `0–100%` và 3 sắc độ màu (`WARM`, `NEUTRAL`, `COOL`). |
+| **13** | Động cơ Rèm / Cổng tự động *(Mở rộng Phase A)* | `wokwi-servo` | Servo góc quay `0°–180°` (`GPIO 15`) ánh xạ tuyến tính từ độ mở `0–100%`. |
 
 ---
 
@@ -38,6 +41,9 @@ Mọi mã định danh `type` dưới đây tuân thủ đặc tả từ điển
 | **GPIO 23** | `RELAY_OUT` | `relay:IN` | `OUTPUT` | `HIGH` = Kích hoạt đóng Relay, `LOW` = Ngắt |
 | **GPIO 13, 14, 16, 17** | `KEYPAD_ROWS` | `keypad:R1..R4` | Matrix Scan | 4 chân hàng bàn phím |
 | **GPIO 33, 4, 5** | `KEYPAD_COLS` | `keypad:C1..C3` | Matrix Scan | 3 chân cột bàn phím (`keypad:C4` để trống) |
+| **GPIO 36 (`VP`)** | `ADC1_CH0` *(Phase A)* | `gas_mq2:AOUT` | Analog Input | Input-only thuộc **ADC1** (đọc khí Gas/Khói an toàn Wi-Fi) |
+| **GPIO 2** | `NEOPIXEL_DIN` *(Phase A)* | `led_rgb:DIN` | Output 1-Wire | Đèn RGB thông minh (Dimming & Nhiệt độ màu) |
+| **GPIO 15** | `SERVO_PWM` *(Phase A)* | `servo_shade:PWM` | PWM `50Hz` | Kéo Rèm/Cổng (`0–100%` $\leftrightarrow$ `0°–180°`) |
 
 > [!IMPORTANT] **Quy tắc bắt buộc về ADC1 khi dùng Wi-Fi:** Khi ESP32 bật Wi-Fi (`Wokwi-GUEST`) để kết nối EMQX Cloud, bộ **ADC2** (`GPIO 0, 2, 4, 12–15, 25–27`) bị driver Wi-Fi chiếm dụng và không đọc được tín hiệu Analog. Toàn bộ biến trở giả lập cảm biến Analog bắt buộc phải đấu vào **ADC1** (`GPIO 32, 34, 35`).
 

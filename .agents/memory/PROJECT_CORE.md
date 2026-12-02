@@ -22,7 +22,7 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HT
 
 | Thành phần | Nền tảng / Công nghệ | Giao thức & Cổng | Ghi chú Ràng buộc |
 | :--- | :--- | :--- | :--- |
-| **Edge Simulator (`firmware/`)** | Wokwi Web (`board-esp32-devkit-c-v4`), FreeRTOS Dual-Core, `PubSubClient`, `ArduinoJson` v7 | Wi-Fi `Wokwi-GUEST` $\rightarrow$ **MQTTS TLS `:8883`** (`WiFiClientSecure`) | Stack `TaskCloudSync` $\ge 16384$ bytes + `esp_task_wdt` `30s` (`idle_core_mask = 0`) + `setHandshakeTimeout(30)` để chống WDT reset khi bắt tay TLS trên Wokwi; 3 biến trở bắt buộc dùng **ADC1** (`32, 34, 35`); OLED dùng `board-ssd1306`; Keypad 4x4 nối 7 chân `R1..R4`, `C1..C3` bỏ trống `C4`. |
+| **Edge Simulator (`firmware/`)** | Wokwi Web (`board-esp32-devkit-c-v4`), FreeRTOS Dual-Core, `PubSubClient`, `ArduinoJson` v7 | Wi-Fi `Wokwi-GUEST` $\rightarrow$ **MQTTS TLS `:8883`** (`WiFiClientSecure`) | Stack `TaskCloudSync` $\ge 16384$ bytes + `esp_task_wdt` `30s` (`idle_core_mask = 0`) + `setHandshakeTimeout(30)`; cảm biến Analog dùng **ADC1** (`32, 34, 35, 36/VP` Gas MQ2); OLED `board-ssd1306`; Keypad 3x4 (`C4` trống); mở rộng Phase A gồm `wokwi-neopixel` (`GPIO 2`) & `wokwi-servo` (`GPIO 15`). |
 | **MQTT Broker** | **EMQX Cloud Serverless v5** (`brokerbro`: `yfdc22a2.ala.asia-southeast1.emqxsl.com`) | **MQTTS `:8883`** (ESP32/Backend), **WSS `:8084` (`/mqtt`)** (React Native) | Chuyển từ HiveMQ Cloud sang EMQX Cloud do HiveMQ ngừng cấp gói Serverless Free. Cần tạo 3 user trong *Authentication* và thêm rule *Allow* + fallback `Deny` (`smarthome/#`) trong *Default Authorization* (mặc định là Blacklist mode). |
 | **Cloud Backend (`server/`)** | Node.js v20+ / TypeScript, Express/Fastify, Prisma, Zod, BullMQ, `firebase-admin` trên **Render** | HTTPS REST API + Swagger `/api-docs` + `GET /health` | Render Free chỉ mở HTTP/HTTPS (không chạy raw TCP Mosquitto `:1883`) và ngủ đông sau 15 phút không request $\rightarrow$ cần ping `/health` mỗi 10 phút. |
 | **Database & Queue** | **Supabase** (PostgreSQL 16) + **Upstash** (Redis) | `postgresql://...?sslmode=require` (Session Pooler IPv4 `:5432`), `rediss://...` | 6 bảng ERD (`USERS`, `DEVICES`, `SENSOR_LOGS` có index `(device_id, recorded_at DESC)`, `ACCESS_LOGS`, `AUTOMATION_RULES`, `USER_FCM_TOKENS`). |
@@ -34,16 +34,15 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HT
 
 ## 3. Hợp đồng Giao diện Bất biến (Interface Contract)
 
-### 9 Nhánh Topic MQTT Chuẩn (`{code}` = `ESP32_SH_01`)
+### 13 Nhánh Topic MQTT Chuẩn (`{code}` = `ESP32_SH_01`)
 1. `smarthome/{code}/status` (ESP32 $\rightarrow$ Broker, QoS `1`, **Retain `true`**, LWT `"offline"` / Birth `"online"`)
-2. `smarthome/{code}/telemetry` (ESP32 $\rightarrow$ Broker, mỗi `5000ms`, Retain `false`)
-3. `smarthome/{code}/alerts` (ESP32 $\rightarrow$ Broker, event-driven qua `xAlertQueue`, Retain `false`)
-4. `smarthome/{code}/state/relay` (ESP32 $\rightarrow$ Broker, **Retain `true`**)
-5. `smarthome/{code}/state/security` (ESP32 $\rightarrow$ Broker, **Retain `true`**)
-6. `smarthome/{code}/cmd/relay` (App/Server $\rightarrow$ ESP32, QoS `1`, Retain `false`)
-7. `smarthome/{code}/cmd/security` (App/Server $\rightarrow$ ESP32, QoS `1`, Retain `false`)
-8. `smarthome/{code}/keypad/request` (ESP32 $\rightarrow$ Server)
-9. `smarthome/{code}/keypad/response` (Server $\rightarrow$ ESP32, QoS `1`)
+2. `smarthome/{code}/telemetry` (ESP32 $\rightarrow$ Broker, mỗi `5000ms`, kèm `gasPpm`, `light`, `shadePercent`)
+3. `smarthome/{code}/alerts` (ESP32 $\rightarrow$ Broker, `INTRUSION`, `POWER_LOSS`, `HIGH_PM25`, `GAS_LEAK`)
+4. `smarthome/{code}/state/relay` (**Retain `true`**) & `smarthome/{code}/cmd/relay` (QoS `1`)
+5. `smarthome/{code}/state/security` (**Retain `true`**) & `smarthome/{code}/cmd/security` (QoS `1`)
+6. `smarthome/{code}/state/light` (**Retain `true`**) & `smarthome/{code}/cmd/light` (QoS `1` — Dimming + Color Mode)
+7. `smarthome/{code}/state/shade` (**Retain `true`**) & `smarthome/{code}/cmd/shade` (QoS `1` — Servo 0..100%)
+8. `smarthome/{code}/keypad/request` (ESP32 $\rightarrow$ Server) & `smarthome/{code}/keypad/response` (Server $\rightarrow$ ESP32, QoS `1`)
 
 ### Giới hạn Môi trường Phát triển (Debian 13 Trixie Xfce)
 - **Đã có sẵn:** `git 2.47.3`, `node v22.23.4`, `npm 10.9.9`, `python3 3.13.5`, `curl`, `openssl 3.5.7`.

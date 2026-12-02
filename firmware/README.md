@@ -5,8 +5,8 @@ Thư mục này được tổ chức theo cấu trúc **Wokwi Web** để nạp 
 ## 1. Danh sách tệp
 
 - [`sketch.ino`](./sketch.ino): Mã nguồn chính chạy **FreeRTOS Dual-Core** (`Core 1`: `TaskFastIO`, `TaskSensors`, `TaskOLED`; `Core 0`: `TaskCloudSync` stack `16384B` + cấu hình nới Task Watchdog `30s` cho bắt tay TLS) kết nối Wi-Fi `Wokwi-GUEST` và **EMQX Cloud Serverless (`MQTTS :8883`)** qua `WiFiClientSecure` + `PubSubClient`.
-- [`diagram.json`](./diagram.json): Sơ đồ nguyên lý 10 linh kiện phần cứng ảo + đèn LED tải minh họa Relay.
-- [`libraries.txt`](./libraries.txt): Danh sách thư viện Arduino để Wokwi tự động cài đặt khi nhấn `Start Simulation`.
+- [`diagram.json`](./diagram.json): Sơ đồ nguyên lý 10 linh kiện lõi + 3 linh kiện mở rộng Phase A (`wokwi-neopixel`, `wokwi-servo`, `wokwi-gas-sensor`) và LED tải Relay.
+- [`libraries.txt`](./libraries.txt): Danh sách thư viện Arduino (`PubSubClient`, `ArduinoJson`, `DHT`, `Keypad`, `Adafruit NeoPixel`, `ESP32Servo`, ...) để Wokwi tự động cài đặt khi nhấn `Start Simulation`.
 
 ## 2. Hướng dẫn chạy nhanh trên Wokwi Web (Hướng 1: EMQX Cloud Serverless)
 
@@ -31,3 +31,6 @@ Thư mục này được tổ chức theo cấu trúc **Wokwi Web** để nạp 
 | `sw_door1`, `sw_door2` | `GPIO 25`, `GPIO 27` | `INPUT_PULLUP` (`LOW` = Đóng, `HIGH` = Mở) |
 | `wokwi-relay-module` (`IN`) | `GPIO 23` | Active `HIGH` (kèm LED tải xanh ở chân `NO`) |
 | `wokwi-membrane-keypad` (`R1..R4`, `C1..C3`) | `13, 14, 16, 17` & `33, 4, 5` | Chân `C4` bỏ trống để dùng chuẩn 3x4 |
+| `wokwi-gas-sensor` (`AOUT`) | `GPIO 36 (VP)` | Thuộc **ADC1_CH0** — giám sát rò rỉ Khí Gas/Khói (`> 600 ppm`) |
+| `wokwi-neopixel` (`DIN`) | `GPIO 2` | LED RGB WS2812B — Dimming `0–100%` & 3 sắc độ (`WARM`/`NEUTRAL`/`COOL`) |
+| `wokwi-servo` (`PWM`) | `GPIO 15` | Động cơ Servo `0°–180°` mô phỏng Rèm/Cổng `0–100%` |

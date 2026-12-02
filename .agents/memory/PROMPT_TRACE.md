@@ -169,3 +169,15 @@
 5. **Tiêu chí nghiệm thu:** Kho lưu trữ `v1-archive` sạch 100%, kế hoạch chốt đầy đủ và đã push `origin/main` chờ lệnh bắt đầu Phase A.
 - **Gatekeeper Check:** **PASS** (kiểm soát GPIO trống an toàn trên `diagram.json` và chặn đúng các thành phần phình độ phức tạp).
 - **Outcome:** Đã hợp nhất lưu trữ `v1-archive`, chốt kế hoạch tổng thể và đẩy lên GitHub.
+
+
+---
+
+### [TRACE-16] 2026-12-02 — Triển khai Toàn diện Phase A (Mở rộng Phần cứng & Firmware Lab 1)
+1. **Mục tiêu gốc:** *"Lên kế hoạch và triển khai toàn diện Phase A."*
+2. **Đặc tả chuẩn hóa:** Mở rộng sơ đồ Wokwi (`firmware/diagram.json`) và `firmware/libraries.txt` + `firmware/sketch.ino` với đúng 3 linh kiện an toàn trên chân trống: `wokwi-gas-sensor` MQ2 (`GPIO 36 / esp:VP`, `ADC1_CH0`), `wokwi-neopixel` (`GPIO 2`, `Adafruit NeoPixel`), `wokwi-servo` (`GPIO 15`, `ESP32Servo`); bổ sung topic `cmd/light`, `state/light`, `cmd/shade`, `state/shade`, cảnh báo `GAS_LEAK` (`> 600 ppm`), cập nhật OLED 128x64 và gói `telemetry` (tương thích ngược với `server/` v1 trước khi làm Phase B).
+3. **Phân hệ chịu tác động:** `firmware/diagram.json`, `firmware/libraries.txt`, `firmware/sketch.ino`, `firmware/README.md`, `docs/02-hardware-wokwi.md`, `docs/03-broker-backend-api.md`, `.agents/memory/*`.
+4. **Ràng buộc bất biến:** Giữ placeholder `REPLACE_WITH_EMQX_ESP32_PASSWORD` trong Git, không dùng chân ADC2 cho MQ2, nới `mqtt.setBufferSize(1024)` và giữ `esp_task_wdt` 30s.
+5. **Tiêu chí nghiệm thu:** `diagram.json` pass kiểm tra cấu trúc JSON (27 parts, 49 connections), Code-Doc Parity đồng bộ 100%, push lên `origin/main` kèm Tổng kết + HDSD Phase A.
+- **Gatekeeper Check:** **PASS** (kiểm chứng tên chân Wokwi chính thức `esp:VP`, `esp:2`, `esp:15` và giá trị `ppm: "250"` mặc định tránh false alarm).
+- **Outcome:** Đã hoàn tất 100% Phase A và đẩy lên GitHub.
