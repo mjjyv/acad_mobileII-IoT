@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
 import { navigateToAlertDetail } from '@/navigation/navigationRef';
 
 export function GlobalAlertToast() {
+  const insets = useSafeAreaInsets();
   const { device, toastAlert, dismissToastAlert } = useDashboardStore();
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function GlobalAlertToast() {
   const bgTint = isCritical ? colors.dangerBg : colors.warningBg;
 
   return (
-    <View style={styles.overlay} pointerEvents="box-none">
+    <View style={[styles.overlay, { top: Math.max(insets.top, 8) + 6 }]} pointerEvents="box-none">
       <View
         style={[
           styles.toastCard,
@@ -75,7 +77,6 @@ export function GlobalAlertToast() {
 const styles = StyleSheet.create({
   overlay: {
     position: 'absolute',
-    top: 12,
     left: 16,
     right: 16,
     zIndex: 999,

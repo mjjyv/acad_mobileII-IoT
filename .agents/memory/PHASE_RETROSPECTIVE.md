@@ -179,3 +179,17 @@
   - `references/updates/note-mobile-02.md#L16-L96` (3 điểm lệch pha, Alert State Machine, Cooldown, LWT Offline Lock, 2 kênh Notification `safety_critical` / `rule_warning`)
   - `server/src/index.ts#L10-L12` & `server/src/queues/push.queue.ts#L36-L112`
 - **Vấn đề kỹ thuật đã phòng ngừa:** Khi Server `rule-engine.service.ts` publish lên `smarthome/{code}/alerts` (`RULE_TRIGGERED`), chính `mqtt.service.ts` cũng đang subscribe `smarthome/+/alerts` -> đã thêm guard `if (alertType === 'RULE_TRIGGERED') return;` để triệt tiêu nguy cơ vòng lặp ghi log / bắn push kép.
+
+
+---
+
+### Sửa đồng bộ Push Notification, Web Audio API & Safe-Area (`GlobalAlertToast`)
+
+- **Luồng chẩn đoán hiệu quả:** So khớp trực tiếp DB `user_fcm_tokens` + hàng đợi BullMQ `push-notifications` + loopback pub/sub EMQX trên `smarthome/ESP32_SH_01/alerts` cùng lúc giúp tách bạch 3 nguyên nhân khác nhau (mô phỏng chưa gọi `notifyIncomingMqttAlert`, desktop browser notification không tự phát audio, và Expo Go iOS thiếu `extra.eas.projectId` nên rơi về token APNs raw mà Firebase không push trực tiếp được).
+- **Tệp & Dòng đã kiểm chứng:**
+  - `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts#L218-L238` (`onAlert` MQTT thật) vs `#L370-L444` (`stepSimulation` & `triggerManualSpike`)
+  - `mobile/src/core/services/pushNotificationService.ts#L171-L245` (`playWebAlertTone` & `notifyIncomingMqttAlert`)
+  - `mobile/src/core/components/GlobalAlertToast.tsx#L8-L30` (`useSafeAreaInsets` offset)
+  - `mobile/src/core/network/mqttService.ts#L131-L133`, `#L277-L282` (`topics.wildcard` & `mqttAlertSchema`)
+  - `server/src/services/rule-engine.service.ts#L120-L150` (`RULE_TRIGGERED` -> DB log + EMQX `alerts` + `enqueuePushAlert`)
+- **Vấn đề kỹ thuật đã giải quyết:** Trên iPhone có Dynamic Island/Notch, `top: 12` cố định làm toast che mất đồng hồ/tai thỏ -> chuyển sang `top: Math.max(insets.top, 8) + 6` dưới `SafeAreaProvider` (`mobile/App.tsx#L8`).

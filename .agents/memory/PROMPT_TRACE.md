@@ -283,3 +283,19 @@
 4. **Ràng buộc bất biến:** Bảo toàn EMQX Cloud Serverless + Clean Arch + MVVM + Editorial Taste UI; không để `mqtt.service.ts` lặp vòng với sự kiện `RULE_TRIGGERED`.
 5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đều exit `0`; test trực tiếp `localhost:8081` & `:3100` xác nhận LWT lock, bật/tắt rule `temp > 20 °C` đổi UI & biểu đồ ngay tức thì, `GlobalAlertToast` + `AlertDetail` + mục Web Notifications hiển thị đúng với `0` lỗi console.
 6. **Quyết định xử lý:** Đã triển khai và kiểm chứng E2E đầy đủ, kèm danh sách kiểm tra thủ công (Firebase env, EMQX ACL publish `alerts` cho `backend_service`, Wokwi Online & quyền trình duyệt/Expo Go) khi bàn giao cho người dùng.
+
+
+---
+
+## [TRACE-25] 2026-12-02 — Đồng bộ Thông báo OS, Âm thanh Web Audio & Safe-Area cho Cảnh báo Thật & Mô phỏng
+
+1. **Mục tiêu gốc:** Giải thích và sửa triệt để nguyên nhân vì sao nút "Thử nghiệm Push Notification & Deep Link" hiện thông báo OS + âm thanh ngoài app/trình duyệt, trong khi cảnh báo từ chế độ Mô phỏng (`SOIL_DRY`, `GAS_LEAK`) hoặc luật trên Dashboard chỉ hiện toast trong app (và toast trên iOS bị đè lên đồng hồ/Dynamic Island).
+2. **Đặc tả chuẩn hóa:**
+   - **Đồng bộ thông báo (`mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`):** Bổ sung `toastAlert` cho `stepSimulation` khi phát sinh `result.newAlert`, đồng thời gọi `notifyIncomingMqttAlert(...)` trong cả `stepSimulation` lẫn `triggerManualSpike` để đồng nhất luồng với `onAlert` (MQTT thật).
+   - **Âm thanh cảnh báo Web (`mobile/src/core/services/pushNotificationService.ts`):** Thêm `playWebAlertTone(severity)` dùng Web Audio API (`AudioContext` / `webkitAudioContext`) trong `notifyIncomingMqttAlert` khi `Platform.OS === 'web'` để phát âm báo ngay cả trên trình duyệt desktop khi `window.Notification` không tự phát tiếng.
+   - **Sửa đè Safe-Area (`mobile/src/core/components/GlobalAlertToast.tsx`):** Dùng `useSafeAreaInsets()` từ `react-native-safe-area-context` tính động `top: Math.max(insets.top, 8) + 6` cho overlay thay vì `top: 12` cố định, tránh đè đồng hồ/notch iPhone.
+   - **Chẩn đoán luồng Remote Push & MQTT (`server/`):** Kiểm tra `user_fcm_tokens` (phát hiện token iOS `Expo Go` đang lưu dạng `native` APNs hex vì `mobile/app.json` thiếu `extra.eas.projectId`, nên Firebase Admin không thể gửi remote push tới `host.exp.Exponent` khi app đóng hoàn toàn), kiểm tra `BullMQ push-notifications` (`88 completed, 0 failed`), biến `FIREBASE_*` (`true`), và kiểm tra round-trip EMQX `smarthome/ESP32_SH_01/alerts` (`DELIVERED`).
+3. **Phân hệ chịu tác động:** `mobile/src/core/components/GlobalAlertToast.tsx`, `mobile/src/core/services/pushNotificationService.ts`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Không nhúng UUID `eas.projectId` giả vào `mobile/app.json`; không làm sập runtime nếu trình duyệt chặn `AudioContext` trước khi người dùng tương tác; giữ nguyên kiến trúc EMQX + BullMQ + Editorial Taste UI.
+5. **Tiêu chí nghiệm thu:** `(cd server && npm run typecheck)` và `(cd mobile && npx tsc --noEmit)` đều đạt `0` lỗi; kiểm tra Web UI (`1366x860` & `390x844`) với `Gây đột biến ngay` hiển thị `GlobalAlertToast` gọn gàng, `0` lỗi console.
+6. **Quyết định xử lý:** Đã triển khai, kiểm chứng và đẩy `origin/main`; hướng dẫn người dùng chạy `npx eas init` nếu muốn test Remote Push ở trạng thái đóng app hẳn (Killed) trên Expo Go iOS.

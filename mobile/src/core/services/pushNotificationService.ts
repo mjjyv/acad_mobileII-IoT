@@ -168,10 +168,54 @@ export async function unregisterDevicePushToken(token: string | null): Promise<v
   }
 }
 
+function playWebAlertTone(severity: IncomingAlertParams['severity']): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const win = window as unknown as {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    const now = ctx.currentTime;
+    const notes = severity === 'CRITICAL' ? [880, 1174.66, 880] : [659.25, 880];
+
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + idx * 0.14;
+      osc.type = severity === 'CRITICAL' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.13);
+    });
+
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, notes.length * 140 + 250);
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn AudioContext trước khi người dùng tương tác
+  }
+}
+
 export async function notifyIncomingMqttAlert(params: IncomingAlertParams): Promise<void> {
   const title = formatAlertTitle(params.alertType, params.severity, params.deviceCode);
 
   if (Platform.OS === 'web') {
+    playWebAlertTone(params.severity);
     if (getWebNotificationPermission() === 'granted') {
       const n = new window.Notification(title, {
         body: params.message,

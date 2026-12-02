@@ -380,7 +380,18 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       recentAlerts: result.newAlert
         ? [result.newAlert, ...s.recentAlerts].slice(0, 20)
         : s.recentAlerts,
+      toastAlert: result.newAlert ?? s.toastAlert,
     }));
+
+    if (result.newAlert) {
+      void notifyIncomingMqttAlert({
+        deviceCode: state.device.deviceCode,
+        alertType: result.newAlert.alertType,
+        severity: result.newAlert.severity,
+        message: result.newAlert.message,
+        createdAt: result.newAlert.createdAt,
+      });
+    }
   },
 
   triggerManualSpike: (metric) => {
@@ -422,6 +433,14 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       recentAlerts: [manualAlert, ...s.recentAlerts].slice(0, 20),
       toastAlert: manualAlert,
     }));
+
+    void notifyIncomingMqttAlert({
+      deviceCode: state.device.deviceCode,
+      alertType: manualAlert.alertType,
+      severity: manualAlert.severity,
+      message: manualAlert.message,
+      createdAt: manualAlert.createdAt,
+    });
   },
 
   fetchRules: async (deviceCode: string) => {
