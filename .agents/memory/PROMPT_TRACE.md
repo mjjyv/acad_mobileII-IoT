@@ -85,3 +85,15 @@
   - *Mục tiêu:* Xây dựng toàn bộ mã nguồn `/server` theo Hướng 1 (`Prisma` 6 bảng trên Supabase, `MqttService` kết nối EMQX `mqtts://...:8883`, `RuleEngine` có cooldown 60s, `PushNotificationWorker` trên Upstash `rediss://` + Firebase Admin, RESTful API + Swagger UI `/api-docs` + `Dockerfile`).
   - *Ràng buộc:* Không đọc/in nội dung `server/.env` ra log hay commit lên Git; chuyển `BigInt` sang `string` khi trả JSON; chạy `typecheck`, `build`, `prisma db push`, `seed` và test E2E `curl`.
 - **Outcome:** Đã build thành công (0 lỗi TS), đẩy schema + seed lên Supabase, kiểm thử E2E pass toàn bộ (`/health`, `/api-docs/`, `/auth/login`, `/latest`, `/history`, validate PIN 400) kết nối thật tới EMQX Cloud, Upstash Redis và Firebase Admin, rồi đẩy lên GitHub.
+
+
+---
+
+### [TRACE-09] 2026-12-02 — Sửa lỗi Render Deploy (`4089fdc`) & Hoàn thiện Phase 3 Mobile App
+1. **Mục tiêu gốc:** *"Nhận diện @[references/LOG/deploy-failed-4089fdc.txt] và hoàn thiện dự án."*
+2. **Đặc tả chuẩn hóa:** (a) Khắc phục lỗi `TS7016`/`TS7006` khi Render chạy `npm install && npm run build` với `NODE_ENV=production`; (b) Triển khai hoàn chỉnh phân hệ `mobile/` (Expo React Native TypeScript — 60% phiếu chấm) theo Clean Architecture + MVVM, kết nối EMQX Cloud `WSS :8084`, REST API và Push Notification 3 trạng thái + Deep Link.
+3. **Phân hệ chịu tác động:** `server/package.json`, `mobile/` (toàn bộ ứng dụng React Native TS), `README.md`, `.agents/memory/*`.
+4. **Ràng buộc bất biến:** Không lộ secret/`.env`, không sửa tài liệu đóng băng trong `references/`, giữ đúng stack React Native TypeScript + EMQX WSS `:8084` + `zod` validation.
+5. **Tiêu chí nghiệm thu:** `NODE_ENV=production npm install && npm run build && npm run typecheck` trong `server/` pass mã `0`; `npx tsc --noEmit` trong `mobile/` pass mã `0`; đẩy lên `origin/main` để Render tự động re-deploy.
+- **Gatekeeper Check:** **PASS**.
+- **Outcome:** Đã sửa `server/package.json` và xác minh build `NODE_ENV=production` pass 100%; dựng hoàn chỉnh `mobile/` Expo React Native TypeScript pass `tsc --noEmit` (0 lỗi); cập nhật tài liệu, bộ nhớ agent và push lên GitHub.

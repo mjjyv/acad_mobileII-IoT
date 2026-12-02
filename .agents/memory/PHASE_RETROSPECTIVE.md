@@ -60,3 +60,16 @@
 - **Vấn đề khó đã giải quyết:**
   - *Tương thích Upstash Redis (`rediss://`) với BullMQ:* Phải cấu hình `maxRetriesPerRequest: null`, `enableReadyCheck: false`, `tls: {}` và nới `stalledInterval: 60000`, `drainDelay: 10` để BullMQ chạy ổn định mà không đốt hết quota miễn phí của Upstash.
   - *Tuần tự hóa `BigInt` & `EADDRINUSE`:* Chuyển `SensorLog.id` / `AccessLog.id` sang `.toString()` trước khi `res.json()`, và phát hiện cổng `3000` trên máy dev có tiến trình khác chiếm dụng nên test E2E qua `PORT=3100`.
+
+
+---
+
+### Phase 2 (Render Fix) & Phase 3: Mobile App React Native TypeScript (`2026-12-02`)
+- **Luồng làm việc hiệu quả nhất:** Tái lập chính xác lỗi Render tại máy local bằng `NODE_ENV=production npm install && npm run build` trước khi sửa; dựng song song tầng `core/` (API + `paho-mqtt` WSS + `zod` + Push 3 trạng thái) và các feature screens (`Dashboard`, `Charts`, `Security`, `AlertDetail`, `Settings`) rồi chốt kiểm chứng bằng `tsc --noEmit`.
+- **Trích dẫn tài liệu đã khai thác:**
+  - `references/LOG/deploy-failed-4089fdc.txt#L1-L107`: Phát hiện Render chạy `NODE_ENV=production` khiến `npm install` bỏ qua `devDependencies` (`@types/*`, `typescript`, `prisma`) và dùng Node `24.22.1`.
+  - `docs/05-uml-react-native-arch.md#L133-L176`: Áp dụng đúng cấu trúc Clean Arch + MVVM, Banner trạng thái kép Broker + ESP32 LWT, `zod.safeParse()` cho mọi gói MQTT đến, và validate PIN 4 chữ số / ngưỡng Rule.
+  - `docs/04-push-notification.md`: Triển khai kênh `smarthome_critical_alerts` và listener 3 trạng thái (Foreground / Background / Terminated) điều hướng qua `navigationRef`.
+- **Vấn đề kỹ thuật đã giải quyết:**
+  - *Render `TS7016` thiếu `@types/*` khi `NODE_ENV=production`:* Chuyển `prisma`, `typescript` và toàn bộ `@types/*` sang `dependencies`, đồng thời ghim `"engines": { "node": ">=20 <23" }` trong `server/package.json` để Render build ổn định mà không cần sửa Build Command thủ công.
+  - *MQTT over WSS trên React Native không cần Node core polyfill:* Sử dụng `paho-mqtt` chạy trực tiếp trên `WebSocket` gốc của React Native tới `wss://...:8084/mqtt`, kết hợp exponential backoff và `zod.safeParse()`.

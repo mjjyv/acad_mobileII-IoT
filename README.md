@@ -53,3 +53,8 @@ acad_mobileII-IoT/
 - **[Chương 4: Hệ thống Cảnh báo Thời gian thực (Push Notification)](./docs/04-push-notification.md)**
 - **[Chương 5: Phân tích Thiết kế UML & Kiến trúc React Native](./docs/05-uml-react-native-arch.md)**
 - **[Chương 6: Kịch bản Kiểm thử E2E & Danh mục Bàn giao](./docs/06-testing-handover.md)**
+
+## Trạng thái Các Phân hệ
+- **Firmware (`firmware/`):** Hoàn tất 100%, đã xác minh chạy ổn định trên Wokwi Public (`https://wokwi.com/projects/482193135723911169`) kết nối EMQX Cloud TLS `:8883`.
+- **Backend & Broker (`server/`):** Hoàn tất code, đã đẩy schema + seed Supabase, pass kiểm thử E2E và tối ưu `server/package.json` cho build production trên Render (`NODE_ENV=production`).
+- **Mobile App (`mobile/`):** Hoàn tất ứng dụng Expo React Native TypeScript (Clean Arch + MVVM, `paho-mqtt` WSS `:8084`, biểu đồ SVG, quản trị PIN/Rules, Push Notification 3 trạng thái & Deep Link), pass `tsc --noEmit`.

@@ -1,0 +1,107 @@
+2026-12-02T05:20:05.67368097Z ==> Cloning from https://github.com/mjjyv/acad_mobileII-IoT
+2026-12-02T05:20:06.845600572Z ==> Checking out commit 4089fdc099319d096161fd918a83f51fb0ddceb4 in branch main
+2026-12-02T05:20:08.641320175Z ==> Using Node.js version 24.22.1 (default)
+2026-12-02T05:20:08.641324361Z ==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+2026-12-02T05:20:08.675179939Z ==> Running build command 'npm install && npm run build'...
+2026-12-02T05:20:19.241862756Z 
+2026-12-02T05:20:19.241883454Z added 345 packages, and audited 346 packages in 10s
+2026-12-02T05:20:19.241891507Z 
+2026-12-02T05:20:19.241972076Z 53 packages are looking for funding
+2026-12-02T05:20:19.242034558Z   run `npm fund` for details
+2026-12-02T05:20:19.366134936Z 
+2026-12-02T05:20:19.3661421Z 13 vulnerabilities (8 moderate, 5 high)
+2026-12-02T05:20:19.366143753Z 
+2026-12-02T05:20:19.366145669Z To address issues that do not require attention, run:
+2026-12-02T05:20:19.366147166Z   npm audit fix
+2026-12-02T05:20:19.366148375Z 
+2026-12-02T05:20:19.366149951Z To address all issues (including breaking changes), run:
+2026-12-02T05:20:19.366151619Z   npm audit fix --force
+2026-12-02T05:20:19.366153162Z 
+2026-12-02T05:20:19.366154712Z Run `npm audit` for details.
+2026-12-02T05:20:19.529148337Z 
+2026-12-02T05:20:19.529163495Z > smarthome-iot-server@1.0.0 build
+2026-12-02T05:20:19.529165481Z > prisma generate && tsc
+2026-12-02T05:20:19.529167045Z 
+2026-12-02T05:20:20.257005759Z Prisma schema loaded from prisma/schema.prisma
+2026-12-02T05:20:20.407498322Z ┌─────────────────────────────────────────────────────────┐
+2026-12-02T05:20:20.407510699Z │  Update available 6.19.3 -> 8.0.0-rc.36                 │
+2026-12-02T05:20:20.407513116Z │                                                         │
+2026-12-02T05:20:20.407514572Z │  This is a major update - please follow the guide at    │
+2026-12-02T05:20:20.40751601Z │  https://pris.ly/d/major-version-upgrade                │
+2026-12-02T05:20:20.407517493Z │                                                         │
+2026-12-02T05:20:20.407518835Z │  Run the following to update                            │
+2026-12-02T05:20:20.40752017Z │    npm i --save-dev prisma@latest                       │
+2026-12-02T05:20:20.407521509Z │    npm i @prisma/client@latest                          │
+2026-12-02T05:20:20.407522978Z └─────────────────────────────────────────────────────────┘
+2026-12-02T05:20:20.4075504Z 
+2026-12-02T05:20:20.407552877Z ✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 58ms
+2026-12-02T05:20:20.407554157Z 
+2026-12-02T05:20:20.407555539Z Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+2026-12-02T05:20:20.407556877Z 
+2026-12-02T05:20:20.407558541Z Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+2026-12-02T05:20:20.40756087Z 
+2026-12-02T05:20:22.36166347Z src/app.ts(1,21): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.361674711Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.361845012Z src/app.ts(2,18): error TS7016: Could not find a declaration file for module 'cors'. '/opt/render/project/src/server/node_modules/cors/lib/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.36184705Z   Try `npm i --save-dev @types/cors` if it exists or add a new declaration (.d.ts) file containing `declare module 'cors';`
+2026-12-02T05:20:22.361867284Z src/app.ts(4,20): error TS7016: Could not find a declaration file for module 'morgan'. '/opt/render/project/src/server/node_modules/morgan/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.361869283Z   Try `npm i --save-dev @types/morgan` if it exists or add a new declaration (.d.ts) file containing `declare module 'morgan';`
+2026-12-02T05:20:22.361903168Z src/app.ts(5,23): error TS7016: Could not find a declaration file for module 'swagger-ui-express'. '/opt/render/project/src/server/node_modules/swagger-ui-express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.361905787Z   Try `npm i --save-dev @types/swagger-ui-express` if it exists or add a new declaration (.d.ts) file containing `declare module 'swagger-ui-express';`
+2026-12-02T05:20:22.361920642Z src/app.ts(27,12): error TS7006: Parameter '_req' implicitly has an 'any' type.
+2026-12-02T05:20:22.361940226Z src/app.ts(27,18): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.361970934Z src/middleware/auth.middleware.ts(1,49): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.361972733Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.361998634Z src/middleware/error.middleware.ts(1,49): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362000868Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.36203801Z src/routes/auth.routes.ts(1,24): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362044633Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.362070953Z src/routes/auth.routes.ts(2,20): error TS7016: Could not find a declaration file for module 'bcryptjs'. '/opt/render/project/src/server/node_modules/bcryptjs/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362072606Z   Try `npm i --save-dev @types/bcryptjs` if it exists or add a new declaration (.d.ts) file containing `declare module 'bcryptjs';`
+2026-12-02T05:20:22.362098792Z src/routes/auth.routes.ts(15,34): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362115937Z src/routes/auth.routes.ts(15,39): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362117401Z src/routes/auth.routes.ts(15,44): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362138329Z src/routes/device.routes.ts(1,24): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362144917Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.362148278Z src/routes/device.routes.ts(2,20): error TS7016: Could not find a declaration file for module 'bcryptjs'. '/opt/render/project/src/server/node_modules/bcryptjs/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362149594Z   Try `npm i --save-dev @types/bcryptjs` if it exists or add a new declaration (.d.ts) file containing `declare module 'bcryptjs';`
+2026-12-02T05:20:22.36217715Z src/routes/device.routes.ts(25,50): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362178736Z src/routes/device.routes.ts(25,55): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362194973Z src/routes/device.routes.ts(25,60): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362196453Z src/routes/device.routes.ts(78,45): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362214548Z src/routes/device.routes.ts(78,50): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362216401Z src/routes/device.routes.ts(78,55): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362236686Z src/routes/device.routes.ts(116,55): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362239813Z src/routes/device.routes.ts(116,60): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.36226317Z src/routes/device.routes.ts(116,65): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.36226462Z src/routes/device.routes.ts(155,52): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362281664Z src/routes/device.routes.ts(155,57): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362283276Z src/routes/device.routes.ts(155,62): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362328672Z src/routes/device.routes.ts(211,49): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362335067Z src/routes/device.routes.ts(211,54): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362340483Z src/routes/device.routes.ts(211,59): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362344356Z src/routes/device.routes.ts(223,50): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362346296Z src/routes/device.routes.ts(223,55): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362362782Z src/routes/device.routes.ts(223,60): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.36236586Z src/routes/device.routes.ts(236,57): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362384709Z src/routes/device.routes.ts(236,62): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.36238689Z src/routes/device.routes.ts(236,67): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362389881Z src/routes/device.routes.ts(262,47): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362411276Z src/routes/device.routes.ts(262,52): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362412987Z src/routes/device.routes.ts(262,57): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362419736Z src/routes/health.routes.ts(1,24): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362426151Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.36242919Z src/routes/health.routes.ts(6,30): error TS7006: Parameter '_req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362432312Z src/routes/health.routes.ts(6,36): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.36246381Z src/routes/notification.routes.ts(1,24): error TS7016: Could not find a declaration file for module 'express'. '/opt/render/project/src/server/node_modules/express/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362465452Z   Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+2026-12-02T05:20:22.362479473Z src/routes/notification.routes.ts(13,55): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.362480976Z src/routes/notification.routes.ts(13,60): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362498757Z src/routes/notification.routes.ts(13,65): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362500374Z src/routes/notification.routes.ts(30,57): error TS7006: Parameter 'req' implicitly has an 'any' type.
+2026-12-02T05:20:22.36251241Z src/routes/notification.routes.ts(30,62): error TS7006: Parameter 'res' implicitly has an 'any' type.
+2026-12-02T05:20:22.362516712Z src/routes/notification.routes.ts(30,67): error TS7006: Parameter 'next' implicitly has an 'any' type.
+2026-12-02T05:20:22.362534023Z src/services/mqtt.service.ts(2,20): error TS7016: Could not find a declaration file for module 'bcryptjs'. '/opt/render/project/src/server/node_modules/bcryptjs/index.js' implicitly has an 'any' type.
+2026-12-02T05:20:22.362535761Z   Try `npm i --save-dev @types/bcryptjs` if it exists or add a new declaration (.d.ts) file containing `declare module 'bcryptjs';`
+2026-12-02T05:20:22.427170768Z ==> Build failed 😞
+2026-12-02T05:20:22.427184184Z ==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys
