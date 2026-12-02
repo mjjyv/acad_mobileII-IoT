@@ -8,7 +8,7 @@
 | :---: | :--- | :---: | :--- | :--- |
 | **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | `[Chèn Link GitHub mobile/]` | [Chương 5](./05-uml-react-native-arch.md), [Chương 4](./04-push-notification.md) |
 | **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub server/ + Render Swagger URL]` | [Chương 3](./03-broker-backend-api.md) |
-| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | `[Chèn Link Wokwi Public Project]` | [Chương 2](./02-hardware-wokwi.md) |
+| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | [Chương 2](./02-hardware-wokwi.md) |
 | **4** | **Báo cáo đồ án (Word/PDF)** | *Gồm trong A,B,C* | `[Chèn Link Báo cáo PDF/Word]` | Toàn bộ `/docs` |
 | **5** | **Slide thuyết trình** | *Gồm trong A,B,C* | `[Chèn Link Slide]` | [Chương 6](./06-testing-handover.md) |
 | **6** | **Video demo sản phẩm (nếu có)** | *Minh chứng* | `[Chèn Link Video Demo]` | [Chương 6](./06-testing-handover.md) |

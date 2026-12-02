@@ -54,13 +54,13 @@ Khớp 100% bảng nộp sản phẩm trong [phieu-cham.md](../references/phieu-
 | :---: | :--- | :--- | :--- | :---: |
 | **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | GitHub Repo (`mobile/`) | `[Chèn Link GitHub / Google Drive]` | **6,0đ (60%)** |
 | **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | GitHub Repo (`server/`) + Render Swagger URL | `[Chèn Link GitHub + Swagger URL]` | **2,0đ (20%)** |
-| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | Wokwi Public Project + GitHub (`firmware/`) | `[Chèn Link Wokwi Public Project]` | **2,0đ (20%)** |
+| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | Wokwi Public Project + GitHub (`firmware/`) | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | **2,0đ (20%)** |
 | **4** | **Báo cáo đồ án (Word/PDF)** | Word/PDF + Thư mục `/docs` | `[Chèn Link Báo cáo Word/PDF]` | *Gồm trong A,B,C* |
 | **5** | **Slide thuyết trình** | PowerPoint/PDF (12–15 slides) | `[Chèn Link Slide thuyết trình]` | *Gồm trong A,B,C* |
 | **6** | **Video demo sản phẩm (nếu có)** | MP4 / YouTube Unlisted / Drive | `[Chèn Link Video Demo]` | *Minh chứng* |
 
 ### Checklist rà soát trước khi nộp bài
-- [ ] Dự án Wokwi ở chế độ **Public**, mở được ở tab ẩn danh, `sketch.ino` kết nối TLS `:8883` (đã có fix `esp_task_wdt` 30s) và `diagram.json` khớp 100% bảng Pinout Chương 2.
+- [x] Dự án Wokwi (`https://wokwi.com/projects/482193135723911169`) ở chế độ **Public**, mở được ở tab ẩn danh, `sketch.ino` kết nối TLS `:8883` (đã có fix `esp_task_wdt` 30s) và `diagram.json` khớp 100% bảng Pinout Chương 2.
 - [ ] Đã lưu **ảnh chụp Overview, Authentication (3 tài khoản) & Authorization ACL trên EMQX Cloud Console (`yfdc22a2`)**, log kiểm thử `mosquitto_sub`/`mosquitto_pub` TLS (QoS 1, Retain, ACL) và **URL Swagger trên Render** đang hoạt động (kèm ping `GET /health` giữ uptime).
 - [ ] Đã nạp seed data trên **Neon PostgreSQL** (`ESP32_SH_01`, PIN `2580` đã băm) và xác nhận BullMQ chạy ổn định trên **Upstash Redis**.
 - [ ] Ứng dụng React Native kết nối thành công qua `WSS :8084`, cập nhật dữ liệu real-time, điều khiển được Relay/Armed, tự reconnect và validate đầu vào.

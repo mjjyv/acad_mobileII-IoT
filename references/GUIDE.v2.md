@@ -100,7 +100,7 @@ Thay vì làm xong 100% Wokwi mới dựng App, dự án áp dụng luồng **Co
 - [x] Hoàn thiện `firmware/diagram.json` (10 linh kiện chuẩn Wokwi + `board-ssd1306` + LED tải Relay + nhãn `wokwi-text`) khớp 100% Pinout ADC1/GPIO.
 - [x] Hoàn thiện `firmware/libraries.txt` (7 thư viện Arduino v7 tương thích).
 - [x] Nâng cấp `firmware/sketch.ino` sang **MQTTS TLS (`WiFiClientSecure`, cổng `8883`, stack `TaskCloudSync` `16384` bytes, `esp_task_wdt` 30s)** để kết nối EMQX Cloud Serverless.
-- [ ] Nạp `sketch.ino` (đã điền `MQTT_PASS` thật của `esp32_sh_01`), `diagram.json`, `libraries.txt` lên Wokwi Web, xác nhận kết nối `yfdc22a2.ala.asia-southeast1.emqxsl.com:8883` thành công và bật **Public Link**.
+- [x] Nạp `sketch.ino` (đã điền `MQTT_PASS` thật của `esp32_sh_01`), `diagram.json`, `libraries.txt` lên Wokwi Web, xác nhận kết nối `yfdc22a2.ala.asia-southeast1.emqxsl.com:8883` thành công và bật **Public Link** (`https://wokwi.com/projects/482193135723911169`).
 
 ### Giai đoạn 2: Hạ tầng Cloud Broker & Backend (`/server` – Bài Lab 2, 20%)
 - [ ] **Chuẩn bị hạ tầng Cloud miễn phí:**

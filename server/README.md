@@ -17,7 +17,7 @@ Log kết quả được lưu tự động tại `server/mosquitto/log/broker-ve
 
 Sao chép mẫu tại [server/.env.example](./.env.example) thành `server/.env` (tuyệt đối không commit `server/.env`) và điền các giá trị thật từ 4 dịch vụ:
 1. **EMQX Cloud Serverless (`yfdc22a2`):** `MQTT_BROKER_URL`, `MQTT_BACKEND_USER`, `MQTT_BACKEND_PASS`.
-2. **Neon / Supabase PostgreSQL:** `DATABASE_URL` (kèm `?sslmode=require`).
+2. **Supabase PostgreSQL:** `DATABASE_URL` (dùng **Session Pooler** cổng `5432` dạng `aws-0-...pooler.supabase.com:5432/postgres?sslmode=require` để tương thích IPv4 trên Render).
 3. **Upstash Redis:** `REDIS_URL` (bắt đầu bằng `rediss://`).
 4. **Firebase Admin SDK:** `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`.
 5. **JWT Secret:** Tự sinh ngẫu nhiên bằng `openssl rand -hex 32`.

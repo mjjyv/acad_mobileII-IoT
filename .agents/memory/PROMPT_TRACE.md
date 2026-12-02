@@ -66,4 +66,13 @@
 - **Formatted Spec:**
   - *Mục tiêu:* Xác nhận Wokwi đạt kết nối MQTTS `:8883` ổn định qua `log-run-wokwi-01.md`; tạo script kiểm thử Broker EMQX (`server/scripts/test-emqx-broker.sh`) dùng `mosquitto-clients` sẵn có trên Debian 13; kiểm chứng kết nối TLS & từ chối ẩn danh; lập danh sách hướng dẫn lấy thông số thủ công cho `Neon`, `Upstash`, `Firebase` và `Wokwi Public Link`.
   - *Ràng buộc:* Không lưu mật khẩu thật vào script hoặc Git; tạo `server/README.md` và cập nhật trạng thái Phase 1 vào `PROJECT_CORE.md`.
-- **Outcome:** Đã xác minh EMQX TLS `:8883` từ chối ẩn danh (`CONNACK 4`) ngay trên máy Debian 13; hoàn thiện `server/scripts/test-emqx-broker.sh`, `server/README.md`, cập nhật bộ nhớ Agent và đẩy lên GitHub.
+- **Outcome:** Đã xác minh EMQX TLS `:8883` từ chối ẩn danh (`CONNACK 4`) ngay trên máy Debian 13; hoàn thiện `server/scripts/test-emqx-broker.sh`, `server/README.md`, cập nhật bộ nhớ Agent và đẩy lên GitHub (`3637287`).
+
+---
+
+## [TRACE-07] 2026-12-02 — Cập nhật Wokwi Public URL, Chốt Supabase & Giải đáp Bảo mật Wokwi Public
+- **Raw Prompt:** *"Wokwi Public Project URL: https://wokwi.com/projects/482193135723911169 - Supabase - MQTT_BROKER, MQTT_USER, MQTT_PASS để public hả? Có sao không? Cập nhật những gì liên quan"*
+- **Formatted Spec:**
+  - *Mục tiêu:* Gắn Wokwi Public URL thật vào `README.md`, `docs/00-INDEX.md`, `docs/06-testing-handover.md`, `GUIDE.v2.md`, `PROJECT_CORE.md`; chốt **Supabase** (ưu tiên Session Pooler IPv4 `:5432` cho Render) vào `.env.example`, `server/.env.example`, `server/README.md`, `PROJECT_CORE.md`; giải đáp rõ rủi ro & biện pháp cô lập bảo mật khi Wokwi Public hiển thị `esp32_sh_01`.
+  - *Ràng buộc:* Giữ nguyên placeholder mật khẩu trong `firmware/sketch.ino` trên GitHub.
+- **Outcome:** Đã cập nhật toàn bộ tài liệu + cấu hình liên quan, chạy kiểm tra liên kết & quét secret và đồng bộ lên GitHub `origin/main`.

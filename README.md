@@ -1,6 +1,6 @@
 # Hệ thống Giám sát Môi trường & Kiểm soát An ninh SmartHome IoT (`acad_mobileII-IoT`)
 
-> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai (Hướng 1):** 100% Mô phỏng Wokwi + **EMQX Cloud Serverless** (`MQTTS :8883` / `WSS :8084`) + **Render** (Node.js/TS) + **Neon** (PostgreSQL) + **Upstash** (Redis) + **React Native App**
+> **Học phần:** Lập trình Di động 2 | **Mô hình triển khai (Hướng 1):** 100% Mô phỏng Wokwi + **EMQX Cloud Serverless** (`MQTTS :8883` / `WSS :8084`) + **Render** (Node.js/TS) + **Supabase** (PostgreSQL) + **Upstash** (Redis) + **React Native App**
 
 ---
 
@@ -10,7 +10,7 @@
 | :---: | :--- | :---: | :--- | :--- |
 | **1** | **Mã nguồn ứng dụng React Native (Bài lab 3)** | **60% (6,0đ)** | `[Chèn Link GitHub / Google Drive]` | `mobile/` |
 | **2** | **Mã nguồn / cấu hình Broker & Backend (Bài lab 2)** | **20% (2,0đ)** | `[Chèn Link GitHub + Render Swagger URL]` | `server/` |
-| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | `[Chèn Link Wokwi Public Project]` | `firmware/` |
+| **3** | **Mã nguồn ESP32 và sơ đồ mạch (Bài lab 1)** | **20% (2,0đ)** | [https://wokwi.com/projects/482193135723911169](https://wokwi.com/projects/482193135723911169) | `firmware/` |
 | **4** | **Báo cáo đồ án (Word/PDF)** | *Gồm trong A,B,C* | `[Chèn Link Google Drive / PDF]` | [`docs/`](./docs/00-INDEX.md) |
 | **5** | **Slide thuyết trình** | *Gồm trong A,B,C* | `[Chèn Link Slide thuyết trình]` | `docs/` |
 | **6** | **Video demo sản phẩm (nếu có)** | *Minh chứng* | `[Chèn Link YouTube / Drive]` | — |
@@ -23,7 +23,7 @@
 flowchart LR
     ESP["Wokwi ESP32 Edge\n(FreeRTOS Dual-Core + WiFiClientSecure)"] <-->|"MQTTS TLS :8883\n(Wi-Fi Wokwi-GUEST)"| Broker["EMQX Cloud Serverless v5\n(Auth + ACL + QoS 1 + Retain + LWT)"]
     Broker <-->|"MQTTS TLS :8883"| Server["Render Cloud Backend\n(Node.js/TS + Rule Engine + BullMQ)"]
-    Server <-->|"SSL"| DB[("Neon PostgreSQL\n& Upstash Redis")]
+    Server <-->|"SSL"| DB[("Supabase PostgreSQL\n& Upstash Redis")]
     Broker <-->|"MQTT over WSS :8084"| Mobile["React Native App (TypeScript)\n(Clean Arch + MVVM)"]
     Server <-->|"HTTPS REST API\n(Auth, History, Rules, PIN, Token)"| Mobile
     Server -->|"FCM v1 / APNs"| Mobile
@@ -49,7 +49,7 @@ acad_mobileII-IoT/
 - **[Mục lục Tổng thể & Đối chiếu Phiếu chấm (00-INDEX)](./docs/00-INDEX.md)**
 - **[Chương 1: Tổng quan Hệ thống & Kiến trúc 3 tầng](./docs/01-system-overview.md)**
 - **[Chương 2: Thiết kế Mô phỏng Phần cứng Wokwi & Firmware FreeRTOS](./docs/02-hardware-wokwi.md)**
-- **[Chương 3: Thiết kế EMQX Cloud Broker, CSDL Neon & Render REST API](./docs/03-broker-backend-api.md)**
+- **[Chương 3: Thiết kế EMQX Cloud Broker, CSDL Supabase & Render REST API](./docs/03-broker-backend-api.md)**
 - **[Chương 4: Hệ thống Cảnh báo Thời gian thực (Push Notification)](./docs/04-push-notification.md)**
 - **[Chương 5: Phân tích Thiết kế UML & Kiến trúc React Native](./docs/05-uml-react-native-arch.md)**
 - **[Chương 6: Kịch bản Kiểm thử E2E & Danh mục Bàn giao](./docs/06-testing-handover.md)**
