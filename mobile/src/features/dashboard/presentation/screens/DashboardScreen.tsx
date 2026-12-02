@@ -1,23 +1,41 @@
 import React, { useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
-import { navigateToSettings } from '@/navigation/navigationRef';
-import { isAirPolluted, isGasDanger, isSoilDry, isUpsLow } from '../../domain/entities';
+import {
+  navigateToCharts,
+  navigateToSecurity,
+  navigateToSettings,
+} from '@/navigation/navigationRef';
+import {
+  assessDistance,
+  assessGasPpm,
+  assessHumidity,
+  assessPm25,
+  assessSoilMoisture,
+  assessTemperature,
+  assessUpsVoltage,
+} from '../../domain/entities';
+import { formatRuleSummary } from '../../domain/ruleMeta';
 import { ConnectionBanner } from '../components/ConnectionBanner';
+import { SafetyAlertBanner } from '../components/SafetyAlertBanner';
+import { SensorCard } from '../components/SensorCard';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
 export function DashboardScreen() {
-  const { user, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
+  const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
   const {
     mqttStatus,
     mqttError,
     device,
     telemetry,
+    recentAlerts,
+    rules,
     isFetchingLatest,
     apiError,
     initRealtime,
     refreshLatest,
+    fetchRules,
   } = useDashboardStore();
 
   const handleReconnect = () => {
@@ -37,17 +55,12 @@ export function DashboardScreen() {
     return () => clearInterval(timer);
   }, [deviceCode, mqttStatus, refreshLatest]);
 
-  const metrics = telemetry
-    ? [
-        { label: 'Nhiệt độ', value: `${telemetry.temperature.toFixed(1)} °C`, alert: telemetry.temperature > 38 },
-        { label: 'Độ ẩm không khí', value: `${telemetry.humidity.toFixed(0)} %`, alert: false },
-        { label: 'Bụi mịn PM2.5', value: `${telemetry.pm25} µg/m³`, alert: isAirPolluted(telemetry.pm25) },
-        { label: 'Khí Gas / Khói (MQ2)', value: `${telemetry.gasPpm} ppm`, alert: isGasDanger(telemetry.gasPpm) },
-        { label: 'Độ ẩm đất', value: `${telemetry.soilMoisture} %`, alert: isSoilDry(telemetry.soilMoisture) },
-        { label: 'Khoảng cách (HC-SR04)', value: `${telemetry.distanceCm.toFixed(0)} cm`, alert: telemetry.distanceCm < 50 },
-        { label: 'Nguồn dự phòng UPS', value: `${telemetry.upsVoltage.toFixed(2)} V`, alert: isUpsLow(telemetry.upsVoltage) },
-      ]
-    : [];
+  const handleRefresh = () => {
+    void Promise.all([refreshLatest(deviceCode), fetchRules(deviceCode)]);
+  };
+
+  const activeRules = rules.filter((r) => r.isActive);
+  const latestAlert = recentAlerts[0];
 
   return (
     <ScrollView
@@ -56,7 +69,7 @@ export function DashboardScreen() {
       refreshControl={
         <RefreshControl
           refreshing={isFetchingLatest}
-          onRefresh={() => void refreshLatest(deviceCode)}
+          onRefresh={handleRefresh}
           tintColor={colors.textPrimary}
         />
       }
@@ -68,10 +81,10 @@ export function DashboardScreen() {
             ? `Cập nhật ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
             : 'Đang chờ bản tin'}
         </Text>
-        <Text style={styles.pageTitle}>Tổng quan kết nối & Hợp đồng dữ liệu</Text>
+        <Text style={styles.pageTitle}>Giám sát Khí hậu & An toàn Môi trường</Text>
         <Text style={styles.pageLead}>
-          Nền tảng Phase 0 xác nhận luồng truyền thông hai chiều qua EMQX Cloud WSS và đồng bộ
-          trạng thái từ thiết bị ESP32 Wokwi.
+          Theo dõi trực tiếp 7 kênh cảm biến từ ESP32 Wokwi qua EMQX WSS, phân tích biểu đồ lịch
+          sử và thực thi luật tự động hóa theo ngưỡng an toàn.
         </Text>
       </View>
 
@@ -90,81 +103,200 @@ export function DashboardScreen() {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Bản tin cảm biến đồng bộ trực tiếp</Text>
-        <Text style={styles.sectionSub}>
-          Số liệu thời gian thực (kéo xuống để làm mới từ máy chủ).
-        </Text>
+      <SafetyAlertBanner
+        telemetry={telemetry}
+        onInspectChart={(metric) => navigateToCharts(metric)}
+        onOpenRules={navigateToSecurity}
+      />
 
-        {metrics.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Chưa nhận được gói cảm biến. Kiểm tra kết nối Backend hoặc bật mô phỏng Wokwi.
+      {latestAlert ? (
+        <View style={styles.liveAlertStrip}>
+          <Text style={styles.liveAlertTitle}>
+            Sự kiện MQTT mới ({latestAlert.alertType} ·{' '}
+            {new Date(latestAlert.createdAt).toLocaleTimeString()})
           </Text>
-        ) : (
-          <View style={styles.listCard}>
-            {metrics.map((item, idx) => (
-              <View
-                key={item.label}
-                style={[styles.row, idx === metrics.length - 1 && styles.rowLast]}
-              >
-                <Text style={styles.rowLabel}>{item.label}</Text>
-                <Text
-                  style={[
-                    styles.rowValue,
-                    item.alert && { color: colors.danger },
-                  ]}
-                >
-                  {item.value}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
+          <Text style={styles.liveAlertBody}>{latestAlert.message}</Text>
+        </View>
+      ) : null}
 
-        <View style={styles.summaryStrip}>
-          <Text style={styles.summaryText}>
-            Relay: {device.relayState ? 'Đang bật' : 'Đang tắt'} · An ninh:{' '}
-            {device.securityArmed ? 'Đang bảo vệ' : 'Đã tắt'} · Đèn RGB:{' '}
-            {device.lightOn ? `${device.lightBrightness}% (${device.lightMode})` : 'Tắt'} · Rèm:{' '}
-            {device.shadePercent}%
+      {!telemetry ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>Chưa nhận được gói cảm biến từ ESP32</Text>
+          <Text style={styles.emptyText}>
+            Hãy kiểm tra Backend API hoặc mở mô phỏng Wokwi để thiết bị gửi bản tin telemetry mỗi 5
+            giây.
           </Text>
         </View>
-      </View>
+      ) : (
+        <>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleWrap}>
+                <Text style={styles.sectionTitle}>Khí hậu & Tưới tiêu tự động (Nhóm 3)</Text>
+                <Text style={styles.sectionSub}>
+                  Chạm vào từng chỉ số để xem biểu đồ biến thiên lịch sử.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.sectionLinkBtn}
+                onPress={() => navigateToCharts('temperature')}
+              >
+                <Text style={styles.sectionLinkText}>Biểu đồ ›</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.grid}>
+              <SensorCard
+                label="Nhiệt độ"
+                hardwareTag="DHT22"
+                valueText={telemetry.temperature.toFixed(1)}
+                unit="°C"
+                assessment={assessTemperature(telemetry.temperature)}
+                onPressChart={() => navigateToCharts('temperature')}
+              />
+              <SensorCard
+                label="Độ ẩm"
+                hardwareTag="DHT22"
+                valueText={telemetry.humidity.toFixed(0)}
+                unit="%"
+                assessment={assessHumidity(telemetry.humidity)}
+                onPressChart={() => navigateToCharts('humidity')}
+              />
+              <SensorCard
+                label="Độ ẩm đất"
+                hardwareTag="GPIO 34"
+                valueText={String(telemetry.soilMoisture)}
+                unit="%"
+                assessment={assessSoilMoisture(telemetry.soilMoisture)}
+                onPressChart={() => navigateToCharts('soilMoisture')}
+              />
+            </View>
+
+            <View style={styles.inlineStatusCard}>
+              <View style={styles.inlineStatusLeft}>
+                <Text style={styles.inlineStatusLabel}>Relay tải / Bơm tưới (GPIO 23)</Text>
+                <Text style={styles.inlineStatusHint}>
+                  Tự động bật khi độ ẩm đất {'< 30%'} và tắt khi đạt {'≥ 45%'}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.inlineStatusValue,
+                  device.relayState && { color: colors.success },
+                ]}
+              >
+                {device.relayState ? 'Đang bật' : 'Đang tắt'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleWrap}>
+                <Text style={styles.sectionTitle}>Cảm biến An toàn Môi trường (Nhóm 5)</Text>
+                <Text style={styles.sectionSub}>
+                  Giám sát khí Gas/Khói MQ2, bụi mịn PM2.5, nguồn UPS và radar vật cản.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.sectionLinkBtn}
+                onPress={() => navigateToCharts('gasPpm')}
+              >
+                <Text style={styles.sectionLinkText}>Lịch sử Gas ›</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.grid}>
+              <SensorCard
+                label="Gas / Khói"
+                hardwareTag="MQ2 · VP"
+                valueText={String(telemetry.gasPpm)}
+                unit="ppm"
+                assessment={assessGasPpm(telemetry.gasPpm)}
+                onPressChart={() => navigateToCharts('gasPpm')}
+              />
+              <SensorCard
+                label="Bụi PM2.5"
+                hardwareTag="GPIO 35"
+                valueText={String(telemetry.pm25)}
+                unit="µg/m³"
+                assessment={assessPm25(telemetry.pm25)}
+                onPressChart={() => navigateToCharts('pm25')}
+              />
+              <SensorCard
+                label="Nguồn UPS"
+                hardwareTag="GPIO 32"
+                valueText={telemetry.upsVoltage.toFixed(2)}
+                unit="V"
+                assessment={assessUpsVoltage(telemetry.upsVoltage)}
+                onPressChart={() => navigateToCharts('upsVoltage')}
+              />
+              <SensorCard
+                label="Vật cản"
+                hardwareTag="HC-SR04"
+                valueText={telemetry.distanceCm.toFixed(0)}
+                unit="cm"
+                assessment={assessDistance(telemetry.distanceCm)}
+              />
+            </View>
+          </View>
+        </>
+      )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Chi tiết kênh kết nối</Text>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleWrap}>
+            <Text style={styles.sectionTitle}>
+              Luật tự động hóa ({activeRules.length}/{rules.length} đang bật)
+            </Text>
+            <Text style={styles.sectionSub}>
+              Đánh giá real-time trên Server Worker và gửi Push khi vi phạm ngưỡng.
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.sectionLinkBtn} onPress={navigateToSecurity}>
+            <Text style={styles.sectionLinkText}>Tùy chỉnh ›</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.listCard}>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Tài khoản</Text>
-            <Text style={styles.rowMeta}>{user?.email || '--'}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Máy chủ REST API</Text>
-            <Text style={styles.rowMeta} numberOfLines={1}>
-              {apiBaseUrl}
-            </Text>
-          </View>
-          <View style={[styles.row, styles.rowLast]}>
-            <Text style={styles.rowLabel}>EMQX Broker WSS</Text>
-            <Text style={styles.rowMeta} numberOfLines={1}>
-              {mqttWsUrl}
-            </Text>
-          </View>
+          {rules.length === 0 ? (
+            <View style={[styles.ruleRow, styles.rowLast]}>
+              <Text style={styles.ruleEmptyText}>
+                Chưa tải được luật tự động hóa. Chạm "Tùy chỉnh" để kiểm tra hoặc tạo mới.
+              </Text>
+            </View>
+          ) : (
+            rules.slice(0, 5).map((rule, idx) => (
+              <View
+                key={rule.id}
+                style={[styles.ruleRow, idx === Math.min(rules.length, 5) - 1 && styles.rowLast]}
+              >
+                <Text style={styles.ruleSummaryText} numberOfLines={2}>
+                  {formatRuleSummary(rule)}
+                </Text>
+                <Text
+                  style={[
+                    styles.ruleStateText,
+                    { color: rule.isActive ? colors.success : colors.textMuted },
+                  ]}
+                >
+                  {rule.isActive ? 'Bật' : 'Tắt'}
+                </Text>
+              </View>
+            ))
+          )}
         </View>
       </View>
 
       <View style={styles.quoteBlock}>
-        <Text style={styles.quoteTitle}>Lộ trình các Phase tiếp theo (Áp dụng Editorial UI)</Text>
+        <Text style={styles.quoteTitle}>Trạng thái hoàn thiện Lab 3</Text>
         <Text style={styles.quoteItem}>
-          Phase 1 · Nhóm 3 (Khí hậu) & Nhóm 5 (An toàn môi trường — Gas MQ2, PM2.5, UPS) + Biểu đồ
-          SVG + Luật tự động.
+          Phase 1 đã hoàn tất Nhóm 3 & Nhóm 5 (7 chỉ số thời gian thực, cảnh báo ngưỡng, biểu đồ SVG
+          6 kênh và trình quản trị Luật tự động).
         </Text>
         <Text style={styles.quoteItem}>
-          Phase 2 · Nhóm 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push 3 trạng thái).
-        </Text>
-        <Text style={styles.quoteItem}>
-          Phase 3 · Nhóm 1 (Đèn Dimming/Màu), Nhóm 4 (Rèm Servo), Nhóm 6 (Smart Scenes) & Ngôi nhà
-          2.5D trực quan.
+          Tiếp theo: Phase 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push) và Phase 3 (Chiếu sáng RGB,
+          Rèm Servo, Smart Scenes & Ngôi nhà 2.5D).
         </Text>
       </View>
     </ScrollView>
@@ -211,24 +343,118 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   apiErrorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+  liveAlertStrip: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  liveAlertTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  liveAlertBody: {
+    fontSize: 13,
+    color: colors.textPrimary,
+    marginTop: 4,
+    lineHeight: 19,
+  },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 6,
+    lineHeight: 21,
+  },
   section: {
     marginBottom: spacing.xl,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: spacing.md,
+  },
+  sectionTitleWrap: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 4,
   },
   sectionSub: {
     fontSize: 13,
     color: colors.textSecondary,
-    marginBottom: spacing.md,
+    marginTop: 3,
+    lineHeight: 18,
   },
-  emptyText: {
+  sectionLinkBtn: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  sectionLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  inlineStatusCard: {
+    marginTop: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  inlineStatusLeft: {
+    flex: 1,
+  },
+  inlineStatusLabel: {
     fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  inlineStatusHint: {
+    fontSize: 12,
     color: colors.textSecondary,
-    paddingVertical: spacing.md,
+    marginTop: 2,
+  },
+  inlineStatusValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textSecondary,
   },
   listCard: {
     backgroundColor: colors.surface,
@@ -237,43 +463,31 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
   },
-  row: {
+  ruleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 13,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    gap: 12,
   },
   rowLast: {
     borderBottomWidth: 0,
   },
-  rowLabel: {
-    fontSize: 14,
-    color: colors.textPrimary,
-    fontWeight: '500',
-  },
-  rowValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: colors.textSecondary,
+  ruleSummaryText: {
     flex: 1,
-    textAlign: 'right',
+    fontSize: 13,
+    color: colors.textPrimary,
+    lineHeight: 19,
   },
-  summaryStrip: {
-    marginTop: spacing.md,
-    paddingHorizontal: 4,
+  ruleStateText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
-  summaryText: {
+  ruleEmptyText: {
     fontSize: 13,
     color: colors.textSecondary,
-    lineHeight: 20,
   },
   quoteBlock: {
     borderLeftWidth: 2,
@@ -285,12 +499,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   quoteItem: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.textSecondary,
-    lineHeight: 21,
+    lineHeight: 20,
     marginTop: 6,
   },
 });

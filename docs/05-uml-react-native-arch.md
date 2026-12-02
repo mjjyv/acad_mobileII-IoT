@@ -148,24 +148,25 @@ mobile/
     │   ├── auth/                    # Đăng nhập JWT & Cấu hình thông số Broker
     │   ├── dashboard/               # Giám sát cảm biến Real-time, Biểu đồ lịch sử & Điều khiển Relay/Armed
     │   │   ├── data/                # DeviceApiDataSource, TelemetryDto, DeviceRepositoryImpl
-    │   │   ├── domain/              # Entities, DeviceRepository interface, UseCases
+    │   │   ├── domain/              # Entities (assessGasPpm, assessPm25, assessUpsVoltage...), Rule metadata
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardStore.ts (Zustand kết hợp MQTT stream + Smart Scenes)
-    │   │       ├── screens/         # DashboardScreen.tsx, SensorChartScreen.tsx
-    │   │       └── components/      # ConnectionBanner.tsx, SmartHomeVisualCard.tsx (2.5D SVG), SmartScenesCard.tsx, SensorCard.tsx, RelayControlCard.tsx
+    │   │       ├── viewmodels/      # useDashboardStore.ts (Zustand kết hợp MQTT stream + Rules CRUD)
+    │   │       ├── screens/         # DashboardScreen.tsx (Nhóm 3 & 5), SensorChartScreen.tsx (6 kênh SVG)
+    │   │       └── components/      # ConnectionBanner.tsx, SafetyAlertBanner.tsx, SensorCard.tsx *(Phase 3 bổ sung SmartHomeVisualCard, SmartScenesCard, Lighting/Shade)*
     │   │
-    │   └── security/                # Nhật ký ra vào (lọc), Đổi mã PIN Keypad 3x4, Rule Builder & Chi tiết cảnh báo
+    │   └── security/                # Luật tự động hóa (Phase 1), Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo (Phase 2)
     │       ├── data/
     │       ├── domain/
     │       └── presentation/
-    │           └── screens/         # SecurityScreen.tsx (PIN + Rule Builder/Delete + Logs), AlertDetailScreen.tsx, SettingsScreen.tsx
+    │           ├── components/      # AutomationRulesSection.tsx (Rule Builder + CRUD inline confirm)
+    │           └── screens/         # SecurityScreen.tsx, SettingsScreen.tsx *(Phase 2 bổ sung AlertDetailScreen.tsx)*
     │
-    └── navigation/                  # AppNavigator.tsx (BottomTabs + Stack + navigationRef cho Deep Link)
+    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + Stack + navigationRef)
 ```
 
 ### Quy chuẩn Thực thi Bắt buộc trên React Native
 
-1. **Giao diện & UX (`1,0đ`):** Banner trạng thái kép ở đầu Dashboard (trạng thái kết nối Broker của App + trạng thái LWT `online`/`offline` của ESP32); **Mô hình Ngôi nhà Trực quan 2.5D (`SmartHomeVisualCard` SVG)** phản chiếu trực tiếp 2 cửa, đèn tải Relay, bụi PM2.5, độ ẩm đất, radar HC-SR04 và pin UPS; khối **Smart Scenes 1 chạm** (*Về nhà*, *Ra ngoài*, *Ban đêm*); card chỉ số đổi màu cảnh báo khi vượt ngưỡng (`PM2.5 > 150`, `UPS < 3.3V`, `Đất < 30%`); Bottom Tabs phân tách rõ *Giám sát*, *Biểu đồ*, *An ninh* và *Cài đặt*.
+1. **Giao diện & UX (`1,0đ`):** Tuân thủ chuẩn **Editorial Taste UI** (`.agents/skills/editorial-taste-ui/SKILL.md`: nền `#FAF9F6`/`#FFFFFF`, viền hairline `1px` `#E6E4DD`, chữ `#191919`, xanh `#1A8917`, cam `#FF6719`). Banner trạng thái kép ở đầu Dashboard (`EMQX Broker WSS` + `ESP32 LWT`), `SafetyAlertBanner`, lưới thẻ `SensorCard` 7 chỉ số đổi màu theo ngưỡng (`Gas > 600 ppm`, `PM2.5 > 150 µg/m³`, `UPS < 3.30 V`, `Đất < 30 %`, `Nhiệt độ > 38 °C`, `HC-SR04 < 50 cm`); `SensorChartScreen` SVG 6 kênh; **Automation Rules + Rule Builder** trên tab `Luật tự động`; Phase 2 & 3 bổ sung Kiểm soát Cửa/Keypad/Push và Smart Lighting/Servo/Smart Scenes/Ngôi nhà 2.5D.
 2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **EMQX Cloud Serverless** qua giao thức **`wss://yfdc22a2.ala.asia-southeast1.emqxsl.com:8084/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
 3. **Hiển thị & Điều khiển ESP32 (`1,5đ`):** Publish lệnh JSON vào `.../cmd/relay` và `.../cmd/security` với `QoS 1`, hiển thị trạng thái chờ đồng bộ cho tới khi nhận xác nhận từ `.../state/relay` hoặc `.../state/security`.
 4. **Xử lý lỗi & Độ ổn định (`0,5đ`):**

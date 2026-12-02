@@ -129,3 +129,19 @@
   - `references/specs/substack-feed-reference.png`
   - `.agents/skills/editorial-taste-ui/SKILL.md` (được gắn bắt buộc trong `AGENTS.md` mục 1.3 và `.agents/memory/PROJECT_CORE.md` mục 2 cho Phases 1–4).
 - **Vấn đề kỹ thuật / Bảo mật đã xử lý:** Gói `design-taste-frontend` cài từ `Leonxlnx/taste-skill` phát sinh cảnh báo bảo mật nghiêm trọng từ `skills.sh` trên `library/sites.json` kèm gần 40MB asset HTML không phục vụ React Native. Giải pháp: trích xuất duy nhất quy tắc thiết kế sạch vào `editorial-taste-ui` và xóa triệt để `.agents/skills/design-taste-frontend` cùng `skills-lock.json`.
+
+---
+
+### Lab 3 — Phase 1 (Nhóm 3 Khí hậu & Nhóm 5 An toàn Môi trường)
+
+- **Luồng hiệu quả:** Tách logic đánh giá ngưỡng & định dạng nhãn luật vào `domain/entities.ts` và `domain/ruleMeta.ts` giúp `SafetyAlertBanner`, `SensorCard`, `DashboardScreen`, `SensorChartScreen` và `AutomationRulesSection` dùng chung một nguồn chân lý duy nhất; kiểm chứng E2E trực tiếp với PostgreSQL qua browser subagent trên 3 kích thước màn hình (`1300x778`, `680x778`, `390x844`) giúp bắt ngay lỗi cắt chữ Bottom Tab và tràn tên thẻ hẹp trước khi commit.
+- **Tài liệu đã khai thác chính:**
+  - `references/updates/2026-12-02-master-rebuild-plan.md#L57-L61`
+  - `references/updates/2026-12-02-lab3-rebuild-6-groups-plan.md#L34-L45`
+  - `server/src/routes/device.routes.ts#L78-L122`, `#L365-L438` (hợp đồng `/sensors/history` có `gasPpm` và CRUD `/rules`)
+  - `firmware/sketch.ino#L67-L73` (đối chiếu ngưỡng chính xác `gas > 600 / hồi 450`, `pm25 > 150`, `soil < 30 / 45`, `ups < 3.30 / 3.60`)
+  - `.agents/skills/editorial-taste-ui/SKILL.md#L12-L42`
+- **Vấn đề kỹ thuật đã giải quyết:**
+  1. `Alert.alert` với callback nút xác nhận không thực thi trên `react-native-web` -> triển khai nút xác nhận xóa 2 bước nội tuyến (`Xóa` → `Xác nhận` / `Hủy`) cùng banner phản hồi inline chạy đồng nhất cả Web và Mobile.
+  2. Chiều rộng cố định `Dimensions.get('window').width` làm SVG tràn khung `maxWidth: 720` trên desktop -> dùng `onLayout` đo chiều rộng thực tế của vùng chứa SVG.
+  3. Nhãn Bottom Tab bị cắt vài pixel khi rớt xuống dưới icon ở `< 768px` -> nâng `tabBarStyle.height` lên `68px` (`paddingBottom: 8`).

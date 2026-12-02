@@ -220,3 +220,17 @@
 4. **Ràng buộc bất biến:** Không thay đổi hợp đồng dữ liệu MQTT/Zod/API của Phase 0, không giữ lại tài nguyên/script web rủi ro bảo mật từ bên thứ ba, giữ nguyên cấu trúc Clean Architecture (`mobile/src/`).
 5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` đạt exit `0`, render trực tiếp trên `http://localhost:8081/` hiển thị đầy đủ dữ liệu MQTT realtime trên nền `#FAF9F6` với `0` lỗi console, quy tắc UI mới được ghi nhận trong `AGENTS.md` & `PROJECT_CORE.md`.
 6. **Quyết định xử lý:** Đã hoàn tất khảo sát, tạo skill an toàn `editorial-taste-ui`, cập nhật `mobile/` Phase 0 và kiểm chứng hiển thị thực tế trước khi đóng gói.
+
+---
+
+## [TRACE-20] 2026-12-02 — Lập kế hoạch & Triển khai Toàn diện Lab 3 — Phase 1 (Nhóm 3 & Nhóm 5)
+
+1. **Mục tiêu gốc:** Lên kế hoạch và triển khai toàn diện Lab 3 — Phase 1.
+2. **Đặc tả chuẩn hóa (`references/updates/2026-12-02-master-rebuild-plan.md` + `2026-12-02-lab3-rebuild-6-groups-plan.md`):**
+   - **Nhóm 3 (Climate & Irrigation Control):** Thẻ `Nhiệt độ` (`DHT22`), `Độ ẩm` (`DHT22`), `Độ ẩm đất` (`GPIO 34`, Hysteresis bật `< 30%`, tắt `>= 45%` + hiển thị trạng thái Relay), màn hình `SensorChartScreen` (`react-native-svg`) 6 kênh kèm thống kê Min/Avg/Max và 5 mẫu mới nhất, trình quản trị Luật tự động hóa (`AutomationRulesSection` — `GET/POST/PUT/DELETE /devices/:code/rules`).
+   - **Nhóm 5 (Safety Sensors):** `SafetyAlertBanner` tổng hợp vi phạm ngưỡng và điều hướng 1 chạm sang biểu đồ / luật; thẻ `Gas / Khói` (`MQ2 VP > 600 ppm`), `Bụi PM2.5` (`GPIO 35 > 150 µg/m³`), `Nguồn UPS` (`GPIO 32 < 3.30 V`), `Vật cản` (`HC-SR04 < 50 cm`).
+   - **Điều hướng & UI:** 4 Bottom Tabs (`Giám sát`, `Biểu đồ`, `Luật tự động`, `Cài đặt`) tuân thủ 100% `.agents/skills/editorial-taste-ui/SKILL.md`.
+3. **Phân hệ chịu tác động:** `mobile/src/`, `docs/05-uml-react-native-arch.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Khớp ngưỡng `firmware/sketch.ino` (`gasPpm > 600` không dùng mốc nháp `400`), dùng `ruleThresholdSchema` Zod validation, xác nhận xóa rule 2 bước nội tuyến hoạt động trên cả Web lẫn Expo Go, đo chiều rộng biểu đồ SVG bằng `onLayout` chống tràn desktop.
+5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` exit `0`; test trực tiếp `http://localhost:8081/` ở cả `1300x778`, `680x778` và `390x844` xác nhận 0 lỗi console, CRUD Rule hoạt động thật với PostgreSQL.
+6. **Quyết định xử lý:** Đã phát hiện và khắc phục 2 chi tiết UX khi test trình duyệt (chỉnh `tabBarStyle.height` lên `68px` tránh cắt nhãn ở viewport hẹp và rút gọn nhãn thẻ cảm biến tránh ellipsis `...` trên `390px`), đồng bộ tài liệu và đẩy lên `origin/main`.

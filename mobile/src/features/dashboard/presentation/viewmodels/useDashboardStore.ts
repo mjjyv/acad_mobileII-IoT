@@ -3,9 +3,12 @@ import { extractApiErrorMessage } from '@/core/network/apiClient';
 import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttService';
 import { deviceRepository } from '../../data/deviceRepository';
 import type {
+  AutomationRule,
+  CreateRulePayload,
   SecurityAlert,
   SensorTelemetry,
   SmartHomeDevice,
+  UpdateRulePayload,
 } from '../../domain/entities';
 
 interface DashboardStore {
@@ -16,6 +19,9 @@ interface DashboardStore {
   recentAlerts: SecurityAlert[];
   isFetchingLatest: boolean;
   apiError: string | null;
+  rules: AutomationRule[];
+  rulesLoading: boolean;
+  rulesError: string | null;
   initRealtime: (params: {
     wsUrl: string;
     username: string;
@@ -23,6 +29,14 @@ interface DashboardStore {
     deviceCode: string;
   }) => Promise<void>;
   refreshLatest: (deviceCode: string) => Promise<void>;
+  fetchRules: (deviceCode: string) => Promise<void>;
+  addRule: (deviceCode: string, payload: CreateRulePayload) => Promise<AutomationRule>;
+  editRule: (
+    deviceCode: string,
+    ruleId: string,
+    payload: UpdateRulePayload
+  ) => Promise<AutomationRule>;
+  removeRule: (deviceCode: string, ruleId: string) => Promise<void>;
   pushLiveAlert: (alert: SecurityAlert) => void;
 }
 
@@ -44,6 +58,9 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   recentAlerts: [],
   isFetchingLatest: false,
   apiError: null,
+  rules: [],
+  rulesLoading: false,
+  rulesError: null,
 
   initRealtime: async ({ wsUrl, username, password, deviceCode }) => {
     set((s) => ({
@@ -115,7 +132,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     });
 
     mqttService.connect({ wsUrl, username, password, deviceCode });
-    await get().refreshLatest(deviceCode);
+    await Promise.all([get().refreshLatest(deviceCode), get().fetchRules(deviceCode)]);
   },
 
   refreshLatest: async (deviceCode: string) => {
@@ -133,6 +150,40 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         apiError: extractApiErrorMessage(err),
       });
     }
+  },
+
+  fetchRules: async (deviceCode: string) => {
+    set({ rulesLoading: true, rulesError: null });
+    try {
+      const rules = await deviceRepository.getRules(deviceCode);
+      set({ rules, rulesLoading: false });
+    } catch (err) {
+      set({
+        rulesLoading: false,
+        rulesError: extractApiErrorMessage(err),
+      });
+    }
+  },
+
+  addRule: async (deviceCode, payload) => {
+    const created = await deviceRepository.createRule(deviceCode, payload);
+    set((s) => ({ rules: [...s.rules, created] }));
+    return created;
+  },
+
+  editRule: async (deviceCode, ruleId, payload) => {
+    const updated = await deviceRepository.updateRule(deviceCode, ruleId, payload);
+    set((s) => ({
+      rules: s.rules.map((r) => (r.id === ruleId ? updated : r)),
+    }));
+    return updated;
+  },
+
+  removeRule: async (deviceCode, ruleId) => {
+    await deviceRepository.deleteRule(deviceCode, ruleId);
+    set((s) => ({
+      rules: s.rules.filter((r) => r.id !== ruleId),
+    }));
   },
 
   pushLiveAlert: (alert) => {

@@ -8,12 +8,18 @@ import { colors, typography } from '@/core/theme/tokens';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { DashboardScreen } from '@/features/dashboard/presentation/screens/DashboardScreen';
+import { SensorChartScreen } from '@/features/dashboard/presentation/screens/SensorChartScreen';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import { SecurityScreen } from '@/features/security/presentation/screens/SecurityScreen';
 import { SettingsScreen } from '@/features/security/presentation/screens/SettingsScreen';
-import { navigationRef, type RootStackParamList } from './navigationRef';
+import {
+  type MainTabParamList,
+  navigationRef,
+  type RootStackParamList,
+} from './navigationRef';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator();
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
 function HomeTabIcon({ color }: { color: string }) {
   return (
@@ -25,6 +31,35 @@ function HomeTabIcon({ color }: { color: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </Svg>
+  );
+}
+
+function ChartTabIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 3v18h18M7 15l4-4 3 3 6-7"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function RuleTabIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 7h16M4 17h16"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+      <Circle cx="9" cy="7" r="2.2" fill={colors.surface} stroke={color} strokeWidth={1.8} />
+      <Circle cx="15" cy="17" r="2.2" fill={colors.surface} stroke={color} strokeWidth={1.8} />
     </Svg>
   );
 }
@@ -78,9 +113,12 @@ function MainTabs() {
           borderTopWidth: 1,
           borderTopColor: colors.border,
           elevation: 0,
-          height: 60,
-          paddingBottom: 6,
+          height: 68,
+          paddingBottom: 8,
           paddingTop: 6,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarActiveTintColor: colors.textPrimary,
         tabBarInactiveTintColor: colors.textMuted,
@@ -96,6 +134,22 @@ function MainTabs() {
         options={{
           title: 'Giám sát',
           tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Charts"
+        component={SensorChartScreen}
+        options={{
+          title: 'Biểu đồ',
+          tabBarIcon: ({ color }) => <ChartTabIcon color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Security"
+        component={SecurityScreen}
+        options={{
+          title: 'Luật tự động',
+          tabBarIcon: ({ color }) => <RuleTabIcon color={color} />,
         }}
       />
       <Tab.Screen

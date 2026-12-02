@@ -1,8 +1,12 @@
 import { apiClient } from '@/core/network/apiClient';
 import type {
+  AutomationRule,
+  CreateRulePayload,
   LightMode,
+  SensorHistoryPoint,
   SensorTelemetry,
   SmartHomeDevice,
+  UpdateRulePayload,
 } from '../domain/entities';
 
 export interface LatestDeviceResponse {
@@ -32,6 +36,20 @@ export interface LatestDeviceResponse {
     securityArmed: boolean;
   } | null;
   recordedAt: string | null;
+}
+
+interface RawHistoryItem {
+  id: string;
+  temperature: number;
+  humidity: number;
+  pm25: number;
+  soilMoisture: number;
+  distanceCm: number;
+  upsVoltage: number;
+  gasPpm?: number;
+  door1Open: boolean;
+  door2Open: boolean;
+  recordedAt: string;
 }
 
 export const deviceRepository = {
@@ -64,5 +82,41 @@ export const deviceRepository = {
             }
           : null,
     };
+  },
+
+  async getHistory(deviceCode: string, limit = 30): Promise<SensorHistoryPoint[]> {
+    const res = await apiClient.get<{ items: RawHistoryItem[] }>('/sensors/history', {
+      params: { deviceCode, limit },
+    });
+    return res.data.items.map((item) => ({
+      ...item,
+      gasPpm: item.gasPpm ?? 0,
+    }));
+  },
+
+  async getRules(deviceCode: string): Promise<AutomationRule[]> {
+    const res = await apiClient.get<{ items: AutomationRule[] }>(`/devices/${deviceCode}/rules`);
+    return res.data.items;
+  },
+
+  async createRule(deviceCode: string, payload: CreateRulePayload): Promise<AutomationRule> {
+    const res = await apiClient.post<AutomationRule>(`/devices/${deviceCode}/rules`, payload);
+    return res.data;
+  },
+
+  async updateRule(
+    deviceCode: string,
+    ruleId: string,
+    payload: UpdateRulePayload
+  ): Promise<AutomationRule> {
+    const res = await apiClient.put<AutomationRule>(
+      `/devices/${deviceCode}/rules/${ruleId}`,
+      payload
+    );
+    return res.data;
+  },
+
+  async deleteRule(deviceCode: string, ruleId: string): Promise<void> {
+    await apiClient.delete(`/devices/${deviceCode}/rules/${ruleId}`);
   },
 };
