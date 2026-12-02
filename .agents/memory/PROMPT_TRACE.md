@@ -181,3 +181,15 @@
 5. **Tiêu chí nghiệm thu:** `diagram.json` pass kiểm tra cấu trúc JSON (27 parts, 49 connections), Code-Doc Parity đồng bộ 100%, push lên `origin/main` kèm Tổng kết + HDSD Phase A.
 - **Gatekeeper Check:** **PASS** (kiểm chứng tên chân Wokwi chính thức `esp:VP`, `esp:2`, `esp:15` và giá trị `ppm: "250"` mặc định tránh false alarm).
 - **Outcome:** Đã hoàn tất 100% Phase A và đẩy lên GitHub.
+
+
+---
+
+### [TRACE-17] 2026-12-02 — Triển khai Toàn diện Phase B (Đồng bộ Backend, Supabase, Rule Engine & Hiệu chỉnh Wokwi MQ2)
+1. **Mục tiêu gốc:** *"Lên kế hoạch và triển khai toàn diện Phase B."*
+2. **Đặc tả chuẩn hóa:** Mở rộng `server/prisma/schema.prisma` (`lightOn`, `lightBrightness`, `lightMode`, `shadePercent` trên `Device`; `gasPpm` trên `SensorLog`), chạy `prisma db push` & `seed.ts` thêm rule `gas_ppm > 600` lên Supabase; cập nhật `rule-engine.service.ts` (`gas_ppm`), `mqtt.service.ts` (nhận `state/light`, `state/shade`, lưu `gasPpm`), `device.routes.ts` & `swagger.ts` (`POST /control` và `POST /scenes/:sceneId` đồng bộ cả đèn RGB + rèm Servo + Relay + Armed); đồng thời hiệu chỉnh mapping Wokwi MQ2 ở `sketch.ino` dựa trên số liệu thực tế từ Supabase (`raw 3624 -> gasPpm 885` nếu map `0..1000` $\rightarrow$ hiệu chỉnh `[3400..4095] -> [150..1000]`).
+3. **Phân hệ chịu tác động:** `server/prisma/{schema.prisma,seed.ts}`, `server/src/services/{mqtt.service,rule-engine.service}.ts`, `server/src/routes/device.routes.ts`, `server/src/config/swagger.ts`, `firmware/sketch.ino`, `docs/03-broker-backend-api.md`, `.agents/memory/*`.
+4. **Ràng buộc bất biến:** Không mất dữ liệu Supabase hiện có, giữ Render production build sạch (`NODE_ENV=production npm run build`), không lộ secret.
+5. **Tiêu chí nghiệm thu:** `prisma db push` + `seed` thành công; `tsc --noEmit` & `NODE_ENV=production npm run build` exit 0; toàn bộ kiểm thử E2E API (`/control` light/shade, `/latest`, `/history`, `/scenes/HOME|NIGHT|AWAY`, `/rules gas_ppm`) pass 100%; push lên `origin/main`.
+- **Gatekeeper Check:** **PASS** (phát hiện & hiệu chỉnh ngay đặc tuyến `AOUT` của `wokwi-gas-sensor` từ dữ liệu thực tế `SensorLog` trong Supabase tránh báo cháy giả lúc bình thường).
+- **Outcome:** Đã hoàn tất 100% Phase B, kiểm thử pass toàn bộ E2E trên `:3100` với Supabase + EMQX Cloud thật, đẩy lên GitHub.

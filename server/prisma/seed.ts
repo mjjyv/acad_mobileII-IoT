@@ -63,12 +63,37 @@ async function main() {
           actionType: 'RELAY_ON',
           isActive: true,
         },
+        {
+          deviceId: device.id,
+          metric: 'gas_ppm',
+          operator: 'GT',
+          thresholdValue: 600,
+          actionType: 'PUSH_ALERT',
+          isActive: true,
+        },
       ],
     });
+  } else {
+    const hasGasRule = await prisma.automationRule.findFirst({
+      where: { deviceId: device.id, metric: 'gas_ppm' },
+    });
+    if (!hasGasRule) {
+      await prisma.automationRule.create({
+        data: {
+          deviceId: device.id,
+          metric: 'gas_ppm',
+          operator: 'GT',
+          thresholdValue: 600,
+          actionType: 'PUSH_ALERT',
+          isActive: true,
+        },
+      });
+    }
   }
 
+  const totalRules = await prisma.automationRule.count({ where: { deviceId: device.id } });
   console.log(
-    `[SEED] Ready: user=${user.email}, device=${device.deviceCode}, rules=${existingRulesCount === 0 ? 3 : existingRulesCount}`
+    `[SEED] Ready: user=${user.email}, device=${device.deviceCode}, rules=${totalRules}`
   );
 }
 

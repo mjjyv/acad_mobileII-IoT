@@ -397,7 +397,8 @@ void TaskSensors(void* pvParameters) {
     int soilPct = map(rawSoil, 0, 4095, 0, 100);
     int pm25Val = map(rawPM25, 0, 4095, 0, 500);
     float upsV  = (rawUPS / 4095.0f) * 4.2f;
-    int gasVal  = map(rawGas, 0, 4095, 0, 1000);
+    // Hiệu chỉnh đường đặc tuyến Wokwi MQ2 (ở mức 250ppm mặc định raw ~ 3624 -> ~420ppm an toàn; kéo cao -> 650..1000ppm)
+    int gasVal  = constrain(map(rawGas, 3400, 4095, 150, 1000), 0, 1000);
 
     if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
       if (!isnan(t)) g_state.temperature = t;

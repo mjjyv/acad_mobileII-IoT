@@ -77,7 +77,7 @@ export const swaggerDocument = {
     },
     '/api/v1/devices/{code}/control': {
       post: {
-        summary: 'Điều khiển Relay & Chế độ An ninh (Publish MQTT QoS 1)',
+        summary: 'Điều khiển Relay, An ninh, Đèn RGB (Dimming/Màu) & Rèm Servo (MQTT QoS 1)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'ESP32_SH_01' } }],
         requestBody: {
@@ -90,6 +90,10 @@ export const swaggerDocument = {
                   relayState: { type: 'boolean', example: true },
                   manualOverride: { type: 'boolean', example: true },
                   securityArmed: { type: 'boolean', example: true },
+                  lightOn: { type: 'boolean', example: true },
+                  lightBrightness: { type: 'integer', minimum: 0, maximum: 100, example: 80 },
+                  lightMode: { type: 'string', enum: ['WARM', 'NEUTRAL', 'COOL'], example: 'WARM' },
+                  shadePercent: { type: 'integer', minimum: 0, maximum: 100, example: 100 },
                 },
               },
             },
@@ -117,7 +121,10 @@ export const swaggerDocument = {
                 type: 'object',
                 required: ['metric', 'operator', 'thresholdValue', 'actionType'],
                 properties: {
-                  metric: { type: 'string', enum: ['pm25', 'soil_moisture', 'temperature', 'ups_voltage'] },
+                  metric: {
+                    type: 'string',
+                    enum: ['pm25', 'soil_moisture', 'temperature', 'ups_voltage', 'gas_ppm'],
+                  },
                   operator: { type: 'string', enum: ['GT', 'LT', 'EQ'] },
                   thresholdValue: { type: 'number', example: 150 },
                   actionType: { type: 'string', enum: ['RELAY_ON', 'RELAY_OFF', 'PUSH_ALERT'] },

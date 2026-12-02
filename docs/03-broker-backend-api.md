@@ -126,6 +126,10 @@ erDiagram
         string keypad_pin_hash
         boolean relay_state
         boolean security_armed
+        boolean light_on
+        int light_brightness
+        string light_mode "WARM | NEUTRAL | COOL"
+        int shade_percent
         boolean is_online
         timestamp last_seen_at
     }
@@ -139,6 +143,7 @@ erDiagram
         int soil_moisture
         float distance_cm
         float ups_voltage
+        int gas_ppm
         boolean door1_open
         boolean door2_open
         timestamp recorded_at
@@ -147,7 +152,7 @@ erDiagram
     ACCESS_LOGS {
         bigserial id PK
         uuid device_id FK
-        string event_type "KEYPAD_UNLOCK | KEYPAD_FAIL | INTRUSION | REMOTE_CTRL"
+        string event_type "KEYPAD_UNLOCK | KEYPAD_FAIL | INTRUSION | REMOTE_CTRL | SCENE_RUN"
         boolean is_success
         string description
         timestamp created_at
@@ -156,7 +161,7 @@ erDiagram
     AUTOMATION_RULES {
         uuid id PK
         uuid device_id FK
-        string metric "pm25 | soil_moisture | temperature | ups_voltage"
+        string metric "pm25 | soil_moisture | temperature | ups_voltage | gas_ppm"
         string operator "GT | LT | EQ"
         float threshold_value
         string action_type "RELAY_ON | RELAY_OFF | PUSH_ALERT"

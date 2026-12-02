@@ -16,13 +16,22 @@ const telemetrySchema = z.object({
     soilMoisture: z.number().int(),
     distanceCm: z.number(),
     upsVoltage: z.number(),
+    gasPpm: z.number().int().default(0),
   }),
   security: z.object({
     door1Open: z.boolean(),
     door2Open: z.boolean(),
     securityArmed: z.boolean(),
   }),
+  light: z
+    .object({
+      on: z.boolean(),
+      brightness: z.number().int().min(0).max(100),
+      mode: z.enum(['WARM', 'NEUTRAL', 'COOL']).default('NEUTRAL'),
+    })
+    .optional(),
   relayState: z.boolean(),
+  shadePercent: z.number().int().min(0).max(100).optional(),
 });
 
 const alertSchema = z.object({
@@ -39,6 +48,14 @@ const keypadReqSchema = z.object({
 
 const relayStateSchema = z.object({ relayState: z.boolean() });
 const securityStateSchema = z.object({ securityArmed: z.boolean() });
+const lightStateSchema = z.object({
+  lightOn: z.boolean(),
+  brightness: z.number().int().min(0).max(100),
+  mode: z.enum(['WARM', 'NEUTRAL', 'COOL']).default('NEUTRAL'),
+});
+const shadeStateSchema = z.object({
+  shadePercent: z.number().int().min(0).max(100),
+});
 
 class MqttService {
   private client: MqttClient | null = null;
@@ -107,7 +124,7 @@ class MqttService {
 
   publishCommand = (
     deviceCode: string,
-    subtopic: 'cmd/relay' | 'cmd/security' | 'keypad/response',
+    subtopic: 'cmd/relay' | 'cmd/security' | 'cmd/light' | 'cmd/shade' | 'keypad/response',
     payload: Record<string, unknown>
   ): void => {
     if (!this.client || !this.connected) {
@@ -152,9 +169,9 @@ class MqttService {
       if (subtopic === 'telemetry') {
         const parsed = telemetrySchema.safeParse(json);
         if (!parsed.success) return;
-        const { sensors, security, relayState } = parsed.data;
+        const { sensors, security, light, relayState, shadePercent } = parsed.data;
 
-        const [log] = await prisma.$transaction([
+        const [log, updatedDevice] = await prisma.$transaction([
           prisma.sensorLog.create({
             data: {
               deviceId: device.id,
@@ -164,6 +181,7 @@ class MqttService {
               soilMoisture: sensors.soilMoisture,
               distanceCm: sensors.distanceCm,
               upsVoltage: sensors.upsVoltage,
+              gasPpm: sensors.gasPpm,
               door1Open: security.door1Open,
               door2Open: security.door2Open,
             },
@@ -174,6 +192,14 @@ class MqttService {
               isOnline: true,
               relayState,
               securityArmed: security.securityArmed,
+              ...(light
+                ? {
+                    lightOn: light.on,
+                    lightBrightness: light.brightness,
+                    lightMode: light.mode,
+                  }
+                : {}),
+              ...(shadePercent !== undefined ? { shadePercent } : {}),
               lastSeenAt: new Date(),
             },
           }),
@@ -184,13 +210,19 @@ class MqttService {
           isOnline: true,
           relayState,
           securityArmed: security.securityArmed,
+          light: {
+            on: updatedDevice.lightOn,
+            brightness: updatedDevice.lightBrightness,
+            mode: updatedDevice.lightMode,
+          },
+          shadePercent: updatedDevice.shadePercent,
           sensors,
           security,
           recordedAt: log.recordedAt.toISOString(),
         };
         await redisCache.set(`device:${deviceCode}:latest`, JSON.stringify(latestSnapshot), 'EX', 300);
 
-        await evaluateTelemetryRules(device, sensors, this.publishCommand);
+        await evaluateTelemetryRules(updatedDevice, sensors, this.publishCommand);
         return;
       }
 
@@ -229,6 +261,7 @@ class MqttService {
           where: { id: device.id },
           data: { relayState: parsed.data.relayState, lastSeenAt: new Date() },
         });
+        await redisCache.del(`device:${deviceCode}:latest`);
         return;
       }
 
@@ -239,6 +272,37 @@ class MqttService {
           where: { id: device.id },
           data: { securityArmed: parsed.data.securityArmed, lastSeenAt: new Date() },
         });
+        await redisCache.del(`device:${deviceCode}:latest`);
+        return;
+      }
+
+      if (subtopic === 'state/light') {
+        const parsed = lightStateSchema.safeParse(json);
+        if (!parsed.success) return;
+        await prisma.device.update({
+          where: { id: device.id },
+          data: {
+            lightOn: parsed.data.lightOn,
+            lightBrightness: parsed.data.brightness,
+            lightMode: parsed.data.mode,
+            lastSeenAt: new Date(),
+          },
+        });
+        await redisCache.del(`device:${deviceCode}:latest`);
+        return;
+      }
+
+      if (subtopic === 'state/shade') {
+        const parsed = shadeStateSchema.safeParse(json);
+        if (!parsed.success) return;
+        await prisma.device.update({
+          where: { id: device.id },
+          data: {
+            shadePercent: parsed.data.shadePercent,
+            lastSeenAt: new Date(),
+          },
+        });
+        await redisCache.del(`device:${deviceCode}:latest`);
         return;
       }
 

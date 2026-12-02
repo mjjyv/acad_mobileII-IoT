@@ -96,3 +96,14 @@
   - `references/updates/2026-12-02-master-rebuild-plan.md`: Khóa đúng 3 linh kiện mở rộng khả thi (`NeoPixel`, `Servo`, `Gas MQ2`).
 - **Vấn đề kỹ thuật đã phòng ngừa:**
   - *Báo động giả `wokwi-gas-sensor` lúc boot & tràn buffer PubSubClient:* Đặt `"attrs": { "ppm": "250" }`, nối `VCC -> esp:3V3` khớp ngưỡng ADC 3.3V, đặt ngưỡng cảnh báo `> 600 ppm` (phục hồi `<= 450 ppm`), và tăng `mqtt.setBufferSize(1024)` cùng `char buf[512]` cho gói Telemetry mở rộng.
+
+
+---
+
+### Phase B: Đồng bộ Backend, Supabase & Hiệu chỉnh Thực nghiệm MQ2 (`2026-12-02`)
+- **Luồng làm việc hiệu quả nhất:** Đẩy schema trực tiếp lên Supabase (`prisma db push`), chạy E2E API ngay trên cổng `:3100` kết nối live với Wokwi & EMQX Cloud, rồi đọc ngược `SensorLog` trong PostgreSQL để kiểm chứng dữ liệu thực từ cảm biến ảo.
+- **Trích dẫn tài liệu đã khai thác:**
+  - `server/prisma/schema.prisma#L22-L56`: Mở rộng cột có `@default` giúp `prisma db push` lên Supabase thành công trong 3.77s mà không mất bảng hay cần reset DB.
+  - `references/updates/2026-12-02-master-rebuild-plan.md`: Đồng bộ 3 kịch bản `HOME`, `AWAY`, `NIGHT` cho đủ Relay + Armed + Đèn RGB + Rèm Servo.
+- **Vấn đề kỹ thuật đã giải quyết:**
+  - *Đặc tuyến `AOUT` mặc định của `wokwi-gas-sensor` trên Wokwi:* Khi chạy live `sketch.ino` Phase A ở trạng thái mặc định `ppm="250"`, `SensorLog` trong Supabase ghi nhận `gasPpm = 885` (`rawGas ≈ 3624/4095`), vượt ngưỡng `600`. Đã hiệu chỉnh trong `firmware/sketch.ino` (`constrain(map(rawGas, 3400, 4095, 150, 1000), 0, 1000)`) để không khí sạch hiển thị `~420 ppm` an toàn và khi kéo cao trên Wokwi mới vượt `> 600 ppm`.

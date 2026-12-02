@@ -10,11 +10,12 @@ export interface TelemetrySensorsInput {
   soilMoisture: number;
   distanceCm: number;
   upsVoltage: number;
+  gasPpm?: number;
 }
 
 type PublishCommandFn = (
   deviceCode: string,
-  subtopic: 'cmd/relay' | 'cmd/security',
+  subtopic: 'cmd/relay' | 'cmd/security' | 'cmd/light' | 'cmd/shade',
   payload: Record<string, unknown>
 ) => void;
 
@@ -28,6 +29,8 @@ function getMetricValue(sensors: TelemetrySensorsInput, metric: string): number 
       return sensors.temperature;
     case 'ups_voltage':
       return sensors.upsVoltage;
+    case 'gas_ppm':
+      return sensors.gasPpm ?? null;
     default:
       return null;
   }

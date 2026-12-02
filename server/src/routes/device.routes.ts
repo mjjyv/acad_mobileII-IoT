@@ -43,6 +43,12 @@ deviceRouter.get('/devices/:code/latest', async (req, res, next) => {
       isOnline: device.isOnline,
       relayState: device.relayState,
       securityArmed: device.securityArmed,
+      light: {
+        on: device.lightOn,
+        brightness: device.lightBrightness,
+        mode: device.lightMode,
+      },
+      shadePercent: device.shadePercent,
       lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
       sensors: latestLog
         ? {
@@ -52,6 +58,7 @@ deviceRouter.get('/devices/:code/latest', async (req, res, next) => {
             soilMoisture: latestLog.soilMoisture,
             distanceCm: latestLog.distanceCm,
             upsVoltage: latestLog.upsVoltage,
+            gasPpm: latestLog.gasPpm,
           }
         : null,
       security: latestLog
@@ -103,6 +110,7 @@ deviceRouter.get('/sensors/history', async (req, res, next) => {
         soilMoisture: l.soilMoisture,
         distanceCm: l.distanceCm,
         upsVoltage: l.upsVoltage,
+        gasPpm: l.gasPpm,
         door1Open: l.door1Open,
         door2Open: l.door2Open,
         recordedAt: l.recordedAt.toISOString(),
@@ -146,10 +154,20 @@ const controlSchema = z
     relayState: z.boolean().optional(),
     manualOverride: z.boolean().optional(),
     securityArmed: z.boolean().optional(),
+    lightOn: z.boolean().optional(),
+    lightBrightness: z.number().int().min(0).max(100).optional(),
+    lightMode: z.enum(['WARM', 'NEUTRAL', 'COOL']).optional(),
+    shadePercent: z.number().int().min(0).max(100).optional(),
   })
   .refine(
-    (data) => data.relayState !== undefined || data.securityArmed !== undefined,
-    { message: 'At least one of relayState or securityArmed must be provided' }
+    (data) =>
+      data.relayState !== undefined ||
+      data.securityArmed !== undefined ||
+      data.lightOn !== undefined ||
+      data.lightBrightness !== undefined ||
+      data.lightMode !== undefined ||
+      data.shadePercent !== undefined,
+    { message: 'At least one control field must be provided' }
   );
 
 deviceRouter.post('/devices/:code/control', async (req, res, next) => {
@@ -170,11 +188,41 @@ deviceRouter.post('/devices/:code/control', async (req, res, next) => {
       });
     }
 
+    const hasLightUpdate =
+      body.lightOn !== undefined ||
+      body.lightBrightness !== undefined ||
+      body.lightMode !== undefined;
+    const nextLightOn = body.lightOn ?? device.lightOn;
+    const nextLightBri = body.lightBrightness ?? device.lightBrightness;
+    const nextLightMode = body.lightMode ?? device.lightMode;
+
+    if (hasLightUpdate) {
+      mqttService.publishCommand(device.deviceCode, 'cmd/light', {
+        lightOn: nextLightOn,
+        brightness: nextLightBri,
+        mode: nextLightMode,
+      });
+    }
+
+    if (body.shadePercent !== undefined) {
+      mqttService.publishCommand(device.deviceCode, 'cmd/shade', {
+        shadePercent: body.shadePercent,
+      });
+    }
+
     const updated = await prisma.device.update({
       where: { id: device.id },
       data: {
         ...(body.relayState !== undefined ? { relayState: body.relayState } : {}),
         ...(body.securityArmed !== undefined ? { securityArmed: body.securityArmed } : {}),
+        ...(hasLightUpdate
+          ? {
+              lightOn: nextLightOn,
+              lightBrightness: nextLightBri,
+              lightMode: nextLightMode,
+            }
+          : {}),
+        ...(body.shadePercent !== undefined ? { shadePercent: body.shadePercent } : {}),
       },
     });
 
@@ -183,7 +231,7 @@ deviceRouter.post('/devices/:code/control', async (req, res, next) => {
         deviceId: device.id,
         eventType: 'REMOTE_CTRL',
         isSuccess: true,
-        description: `Điều khiển từ xa: relay=${updated.relayState}, armed=${updated.securityArmed}`,
+        description: `Điều khiển: relay=${updated.relayState}, armed=${updated.securityArmed}, light=${updated.lightOn ? `${updated.lightBrightness}%/${updated.lightMode}` : 'OFF'}, shade=${updated.shadePercent}%`,
       },
     });
 
@@ -194,6 +242,12 @@ deviceRouter.post('/devices/:code/control', async (req, res, next) => {
       updatedState: {
         relayState: updated.relayState,
         securityArmed: updated.securityArmed,
+        light: {
+          on: updated.lightOn,
+          brightness: updated.lightBrightness,
+          mode: updated.lightMode,
+        },
+        shadePercent: updated.shadePercent,
       },
       syncStatus: mqttService.isConnected() ? 'PUBLISHED_TO_BROKER' : 'BROKER_DISCONNECTED',
     });
@@ -210,18 +264,30 @@ const SCENE_PRESETS = {
     relayState: true,
     manualOverride: true,
     securityArmed: false,
+    lightOn: true,
+    lightBrightness: 100,
+    lightMode: 'WARM' as const,
+    shadePercent: 100,
   },
   AWAY: {
     label: 'Ra ngoài',
     relayState: false,
     manualOverride: false,
     securityArmed: true,
+    lightOn: false,
+    lightBrightness: 0,
+    lightMode: 'NEUTRAL' as const,
+    shadePercent: 0,
   },
   NIGHT: {
     label: 'Ban đêm',
     relayState: false,
     manualOverride: true,
     securityArmed: true,
+    lightOn: true,
+    lightBrightness: 25,
+    lightMode: 'WARM' as const,
+    shadePercent: 0,
   },
 } as const;
 
@@ -243,6 +309,14 @@ deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
     mqttService.publishCommand(device.deviceCode, 'cmd/security', {
       securityArmed: preset.securityArmed,
     });
+    mqttService.publishCommand(device.deviceCode, 'cmd/light', {
+      lightOn: preset.lightOn,
+      brightness: preset.lightBrightness,
+      mode: preset.lightMode,
+    });
+    mqttService.publishCommand(device.deviceCode, 'cmd/shade', {
+      shadePercent: preset.shadePercent,
+    });
 
     const [updated] = await prisma.$transaction([
       prisma.device.update({
@@ -250,6 +324,10 @@ deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
         data: {
           relayState: preset.relayState,
           securityArmed: preset.securityArmed,
+          lightOn: preset.lightOn,
+          lightBrightness: preset.lightBrightness,
+          lightMode: preset.lightMode,
+          shadePercent: preset.shadePercent,
         },
       }),
       prisma.accessLog.create({
@@ -257,7 +335,7 @@ deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
           deviceId: device.id,
           eventType: 'SCENE_RUN',
           isSuccess: true,
-          description: `Kích hoạt kịch bản "${preset.label}" (${sceneId}): relay=${preset.relayState}, armed=${preset.securityArmed}`,
+          description: `Kịch bản "${preset.label}" (${sceneId}): relay=${preset.relayState}, armed=${preset.securityArmed}, light=${preset.lightOn ? `${preset.lightBrightness}%` : 'OFF'}, shade=${preset.shadePercent}%`,
         },
       }),
     ]);
@@ -270,6 +348,12 @@ deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
       updatedState: {
         relayState: updated.relayState,
         securityArmed: updated.securityArmed,
+        light: {
+          on: updated.lightOn,
+          brightness: updated.lightBrightness,
+          mode: updated.lightMode,
+        },
+        shadePercent: updated.shadePercent,
       },
       syncStatus: mqttService.isConnected() ? 'PUBLISHED_TO_BROKER' : 'BROKER_DISCONNECTED',
     });
@@ -279,7 +363,7 @@ deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
 });
 
 const ruleSchema = z.object({
-  metric: z.enum(['pm25', 'soil_moisture', 'temperature', 'ups_voltage']),
+  metric: z.enum(['pm25', 'soil_moisture', 'temperature', 'ups_voltage', 'gas_ppm']),
   operator: z.enum(['GT', 'LT', 'EQ']),
   thresholdValue: z.number(),
   actionType: z.enum(['RELAY_ON', 'RELAY_OFF', 'PUSH_ALERT']),
