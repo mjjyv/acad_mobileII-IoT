@@ -193,3 +193,15 @@
 5. **Tiêu chí nghiệm thu:** `prisma db push` + `seed` thành công; `tsc --noEmit` & `NODE_ENV=production npm run build` exit 0; toàn bộ kiểm thử E2E API (`/control` light/shade, `/latest`, `/history`, `/scenes/HOME|NIGHT|AWAY`, `/rules gas_ppm`) pass 100%; push lên `origin/main`.
 - **Gatekeeper Check:** **PASS** (phát hiện & hiệu chỉnh ngay đặc tuyến `AOUT` của `wokwi-gas-sensor` từ dữ liệu thực tế `SensorLog` trong Supabase tránh báo cháy giả lúc bình thường).
 - **Outcome:** Đã hoàn tất 100% Phase B, kiểm thử pass toàn bộ E2E trên `:3100` với Supabase + EMQX Cloud thật, đẩy lên GitHub.
+
+
+---
+
+### [TRACE-18] 2026-12-02 — Triển khai Toàn diện Lab 3 — Phase 0 (Core Clean Arch, Auth & Broker WSS)
+1. **Mục tiêu gốc:** *"Lên kế hoạch và triển khai toàn diện Lab 3 — Phase 0."*
+2. **Đặc tả chuẩn hóa:** Dọn sạch `mobile/src/` (đã lưu trữ v1 tại `references/templates/v1-archive/`) và dựng lại từ đầu tầng `core/` (`tokens`, `env` 13 nhánh topic Phase A/B, `validators` Zod hỗ trợ `gasPpm`/`light`/`shade`, `apiClient`, `mqttService` `WSS :8084`), tầng `auth/` (`useAuthStore`, `LoginScreen`), tầng `dashboard/` Phase 0 (`entities`, `deviceRepository.getLatest`, `useDashboardStore`, `ConnectionBanner`, `DashboardScreen` Phase 0), `SettingsScreen` và `AppNavigator` dùng SVG vector icon sắc nét.
+3. **Phân hệ chịu tác động:** `mobile/src/**`, `.agents/memory/*`.
+4. **Ràng buộc bất biến:** Giữ nguyên `mobile/package.json`, `App.tsx`, không lộ `.env` hay `google-services.json`, không sửa `references/templates/v1-archive/`.
+5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` thoát mã `0`, push lên `origin/main` kèm Tổng kết + HDSD Phase 0.
+- **Gatekeeper Check:** **PASS** (đặt sẵn Zod schema & Entity hỗ trợ `gasPpm`, `light`, `shadePercent` ngay ở Phase 0 để Phase 1–3 gắn UI trực tiếp không phải đập lại tầng `core/`).
+- **Outcome:** Đã dọn sạch và dựng lại hoàn chỉnh Lab 3 Phase 0, pass `tsc --noEmit` 0 lỗi, đẩy lên GitHub.

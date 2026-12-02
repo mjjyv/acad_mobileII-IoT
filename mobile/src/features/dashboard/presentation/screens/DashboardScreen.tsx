@@ -1,43 +1,22 @@
 import React, { useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
-import { navigateToSettings, type RootStackParamList } from '@/navigation/navigationRef';
-import {
-  isAirPolluted,
-  isObjectNear,
-  isSoilDry,
-  isTempHigh,
-  isUpsLow,
-} from '../../domain/entities';
+import { navigateToSettings } from '@/navigation/navigationRef';
 import { ConnectionBanner } from '../components/ConnectionBanner';
-import { RelayControlCard } from '../components/RelayControlCard';
-import { SensorCard } from '../components/SensorCard';
-import { SmartHomeVisualCard } from '../components/SmartHomeVisualCard';
-import { SmartScenesCard } from '../components/SmartScenesCard';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
 export function DashboardScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
+  const { user, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
   const {
     mqttStatus,
     mqttError,
     device,
     telemetry,
-    recentAlerts,
-    relayPending,
-    armedPending,
-    scenePending,
     isFetchingLatest,
     apiError,
     initRealtime,
     refreshLatest,
-    toggleRelay,
-    toggleSecurityArmed,
-    runScene,
   } = useDashboardStore();
 
   const handleReconnect = () => {
@@ -49,7 +28,6 @@ export function DashboardScreen() {
     });
   };
 
-  // Fallback REST polling mỗi 5 giây khi MQTT WSS chưa CONNECTED
   useEffect(() => {
     if (mqttStatus === 'CONNECTED') return;
     const timer = setInterval(() => {
@@ -57,8 +35,6 @@ export function DashboardScreen() {
     }, 5000);
     return () => clearInterval(timer);
   }, [deviceCode, mqttStatus, refreshLatest]);
-
-  const latestAlert = recentAlerts[0];
 
   return (
     <ScrollView
@@ -87,141 +63,76 @@ export function DashboardScreen() {
         </View>
       ) : null}
 
-      {latestAlert ? (
-        <TouchableOpacity
-          style={styles.alertBanner}
-          onPress={() =>
-            navigation.navigate('AlertDetail', {
-              alertType: latestAlert.alertType,
-              severity: latestAlert.severity,
-              message: latestAlert.message,
-              createdAt: latestAlert.createdAt,
-              deviceCode: device.deviceCode,
-            })
-          }
-        >
-          <Text style={styles.alertTitle}>
-            🚨 {latestAlert.alertType} ({latestAlert.severity})
-          </Text>
-          <Text style={styles.alertBody}>{latestAlert.message}</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      <SmartHomeVisualCard
-        relayState={device.relayState}
-        securityArmed={device.securityArmed}
-        telemetry={telemetry}
-        relayPending={relayPending}
-        armedPending={armedPending}
-        onToggleRelay={() => void toggleRelay(!device.relayState)}
-        onToggleArmed={() => void toggleSecurityArmed(!device.securityArmed)}
-      />
-
-      <SmartScenesCard
-        relayState={device.relayState}
-        securityArmed={device.securityArmed}
-        scenePending={scenePending}
-        onRunScene={(sceneId) => void runScene(sceneId)}
-      />
-
-      <RelayControlCard
-        relayState={device.relayState}
-        securityArmed={device.securityArmed}
-        relayPending={relayPending}
-        armedPending={armedPending}
-        onToggleRelay={(v) => void toggleRelay(v)}
-        onToggleArmed={(v) => void toggleSecurityArmed(v)}
-      />
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Chỉ số Môi trường & Nguồn</Text>
-        <Text style={styles.timestamp}>
-          {telemetry?.recordedAt
-            ? `Cập nhật: ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
-            : 'Chờ dữ liệu...'}
+      <View style={styles.card}>
+        <Text style={styles.badge}>LAB 3 • PHASE 0 (CORE & BROKER)</Text>
+        <Text style={styles.title}>Hạ tầng Kết nối & Hợp đồng Dữ liệu</Text>
+        <Text style={styles.desc}>
+          Xác nhận luồng Clean Architecture + MVVM kết nối đồng thời REST API và EMQX Cloud WSS
+          (:8084). Kéo xuống để làm mới snapshot.
         </Text>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Tài khoản:</Text>
+          <Text style={styles.infoValue}>{user?.email || '--'}</Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>API Endpoint:</Text>
+          <Text style={styles.infoValue} numberOfLines={1}>
+            {apiBaseUrl}
+          </Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>EMQX WSS:</Text>
+          <Text style={styles.infoValue} numberOfLines={1}>
+            {mqttWsUrl}
+          </Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Nhịp Telemetry cuối:</Text>
+          <Text style={[styles.infoValue, { color: colors.success }]}>
+            {telemetry?.recordedAt
+              ? new Date(telemetry.recordedAt).toLocaleTimeString()
+              : 'Đang chờ bản tin...'}
+          </Text>
+        </View>
       </View>
 
-      <View style={styles.grid}>
-        <SensorCard
-          title="Nhiệt độ"
-          value={telemetry ? telemetry.temperature.toFixed(1) : '--'}
-          unit="°C"
-          status={telemetry && isTempHigh(telemetry.temperature) ? 'warning' : 'normal'}
-          subtitle={telemetry && isTempHigh(telemetry.temperature) ? 'Nhiệt độ cao' : 'Bình thường'}
-        />
-        <SensorCard
-          title="Độ ẩm không khí"
-          value={telemetry ? telemetry.humidity.toFixed(1) : '--'}
-          unit="%"
-          subtitle="DHT22"
-        />
-        <SensorCard
-          title="Bụi mịn PM2.5"
-          value={telemetry ? String(telemetry.pm25) : '--'}
-          unit="µg/m³"
-          status={telemetry && isAirPolluted(telemetry.pm25) ? 'critical' : 'normal'}
-          subtitle={
-            telemetry && isAirPolluted(telemetry.pm25) ? 'Ô nhiễm (>150)!' : 'Không khí sạch'
-          }
-        />
-        <SensorCard
-          title="Độ ẩm đất"
-          value={telemetry ? String(telemetry.soilMoisture) : '--'}
-          unit="%"
-          status={telemetry && isSoilDry(telemetry.soilMoisture) ? 'warning' : 'normal'}
-          subtitle={telemetry && isSoilDry(telemetry.soilMoisture) ? 'Đất khô (<30%)' : 'Đủ ẩm'}
-        />
-        <SensorCard
-          title="Khoảng cách (HC-SR04)"
-          value={telemetry ? telemetry.distanceCm.toFixed(1) : '--'}
-          unit="cm"
-          status={telemetry && isObjectNear(telemetry.distanceCm) ? 'warning' : 'normal'}
-          subtitle={telemetry && isObjectNear(telemetry.distanceCm) ? 'Có vật thể gần!' : 'An toàn'}
-        />
-        <SensorCard
-          title="Điện áp UPS"
-          value={telemetry ? telemetry.upsVoltage.toFixed(2) : '--'}
-          unit="V"
-          status={telemetry && isUpsLow(telemetry.upsVoltage) ? 'critical' : 'normal'}
-          subtitle={telemetry && isUpsLow(telemetry.upsVoltage) ? 'Mất điện (<3.3V)!' : 'Nguồn ổn định'}
-        />
-      </View>
-
-      <View style={styles.doorCard}>
-        <Text style={styles.sectionTitle}>Cảm biến Cửa & Xâm nhập</Text>
-        <View style={styles.doorRow}>
-          <View
-            style={[
-              styles.doorBadge,
-              { backgroundColor: telemetry?.door1Open ? colors.dangerBg : colors.successBg },
-            ]}
-          >
-            <Text
-              style={[
-                styles.doorText,
-                { color: telemetry?.door1Open ? colors.danger : colors.success },
-              ]}
-            >
-              Cửa chính: {telemetry ? (telemetry.door1Open ? 'ĐANG MỞ' : 'ĐÓNG') : '--'}
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Snapshot Đồng bộ Trực tiếp từ ESP32</Text>
+        <Text style={styles.codeText}>
+          {telemetry
+            ? `Temp=${telemetry.temperature.toFixed(1)}°C | Hum=${telemetry.humidity.toFixed(0)}% | PM2.5=${telemetry.pm25} | Soil=${telemetry.soilMoisture}% | Gas=${telemetry.gasPpm}ppm | Dist=${telemetry.distanceCm.toFixed(0)}cm | UPS=${telemetry.upsVoltage.toFixed(2)}V`
+            : 'Chưa nhận được gói cảm biến. Kiểm tra kết nối Backend hoặc bật mô phỏng Wokwi.'}
+        </Text>
+        <View style={styles.stateChips}>
+          <View style={styles.chip}>
+            <Text style={styles.chipText}>Relay: {device.relayState ? 'BẬT' : 'TẮT'}</Text>
+          </View>
+          <View style={styles.chip}>
+            <Text style={styles.chipText}>Armed: {device.securityArmed ? 'BẬT' : 'TẮT'}</Text>
+          </View>
+          <View style={styles.chip}>
+            <Text style={styles.chipText}>
+              Đèn: {device.lightOn ? `${device.lightBrightness}% (${device.lightMode})` : 'TẮT'}
             </Text>
           </View>
-          <View
-            style={[
-              styles.doorBadge,
-              { backgroundColor: telemetry?.door2Open ? colors.dangerBg : colors.successBg },
-            ]}
-          >
-            <Text
-              style={[
-                styles.doorText,
-                { color: telemetry?.door2Open ? colors.danger : colors.success },
-              ]}
-            >
-              Cửa sau: {telemetry ? (telemetry.door2Open ? 'ĐANG MỞ' : 'ĐÓNG') : '--'}
-            </Text>
+          <View style={styles.chip}>
+            <Text style={styles.chipText}>Rèm: {device.shadePercent}%</Text>
           </View>
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Lộ trình Các Phase Tiếp theo</Text>
+        <Text style={styles.phaseItem}>
+          • Phase 1: Nhóm 3 (Khí hậu) & Nhóm 5 (An toàn môi trường — Gas MQ2, PM2.5, UPS) + Biểu đồ SVG + Rules
+        </Text>
+        <Text style={styles.phaseItem}>
+          • Phase 2: Nhóm 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push 3 trạng thái)
+        </Text>
+        <Text style={styles.phaseItem}>
+          • Phase 3: Nhóm 1 (Đèn Dimming/Màu), Nhóm 4 (Rèm Servo), Nhóm 6 (Smart Scenes) & Ngôi nhà 2.5D
+        </Text>
       </View>
     </ScrollView>
   );
@@ -239,43 +150,57 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   apiErrorText: { color: colors.warning, fontSize: 12, fontWeight: '600' },
-  alertBanner: {
-    backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  alertTitle: { color: colors.danger, fontSize: 13, fontWeight: '800' },
-  alertBody: { color: colors.textPrimary, fontSize: 13, marginTop: 4 },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-  timestamp: { fontSize: 12, color: colors.textSecondary },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  doorCard: {
+  card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+    marginBottom: spacing.md,
   },
-  doorRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sm },
-  doorBadge: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.infoBg,
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    marginBottom: 8,
+  },
+  title: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
+  desc: { fontSize: 12, color: colors.textSecondary, marginTop: 4, marginBottom: spacing.md, lineHeight: 18 },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  infoLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
+  infoValue: { fontSize: 12, color: colors.textPrimary, fontWeight: '700', flex: 1, textAlign: 'right' },
+  sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
+  codeText: {
+    backgroundColor: '#0A101F',
     borderRadius: radius.sm,
-    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.sm,
+    color: colors.primary,
+    fontSize: 12,
+    lineHeight: 18,
   },
-  doorText: { fontSize: 13, fontWeight: '800' },
+  stateChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.sm },
+  chip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  chipText: { fontSize: 11, fontWeight: '700', color: colors.textPrimary },
+  phaseItem: { fontSize: 12, color: colors.textSecondary, marginTop: 6, lineHeight: 18 },
 });

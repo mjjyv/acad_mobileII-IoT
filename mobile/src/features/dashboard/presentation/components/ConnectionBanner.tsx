@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
   divider: { width: 1, height: 28, backgroundColor: colors.border },
   label: { fontSize: 11, color: colors.textSecondary },
   value: { fontSize: 12, fontWeight: '800', marginTop: 2 },
+  btnGroup: { flexDirection: 'row', gap: 6 },
   retryBtn: {
     backgroundColor: colors.infoBg,
     borderWidth: 1,
@@ -103,10 +104,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   retryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
-  btnGroup: {
-    flexDirection: 'row',
-    gap: 6,
-  },
   settingsBtn: {
     backgroundColor: colors.warningBg,
     borderWidth: 1,

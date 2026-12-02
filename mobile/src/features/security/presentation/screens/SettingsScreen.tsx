@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { triggerLocalTestAlert } from '@/core/services/pushNotificationService';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { API_PRESETS } from '@/core/config/env';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
@@ -70,7 +78,37 @@ export function SettingsScreen() {
       <View style={styles.card}>
         <Text style={styles.title}>Kết nối Server & EMQX Cloud WSS</Text>
 
-        <Text style={styles.label}>Render REST API URL</Text>
+        <Text style={styles.label}>Chọn nhanh API Preset</Text>
+        <View style={styles.presetRow}>
+          <TouchableOpacity
+            style={[styles.presetChip, apiInput === API_PRESETS.local && styles.presetChipActive]}
+            onPress={() => setApiInput(API_PRESETS.local)}
+          >
+            <Text
+              style={[
+                styles.presetText,
+                apiInput === API_PRESETS.local && styles.presetTextActive,
+              ]}
+            >
+              Local (:3100)
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.presetChip, apiInput === API_PRESETS.render && styles.presetChipActive]}
+            onPress={() => setApiInput(API_PRESETS.render)}
+          >
+            <Text
+              style={[
+                styles.presetText,
+                apiInput === API_PRESETS.render && styles.presetTextActive,
+              ]}
+            >
+              Render Cloud
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.label}>Render / Local REST API URL</Text>
         <TextInput
           style={styles.input}
           value={apiInput}
@@ -117,16 +155,6 @@ export function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Kiểm thử Thông báo Đẩy (Deep Link)</Text>
-        <TouchableOpacity
-          style={styles.secondaryBtn}
-          onPress={() => void triggerLocalTestAlert(deviceCode)}
-        >
-          <Text style={styles.secondaryBtnText}>Gửi thử Notification Cảnh báo</Text>
-        </TouchableOpacity>
-      </View>
-
       <TouchableOpacity style={styles.logoutBtn} onPress={() => void logout()}>
         <Text style={styles.logoutText}>Đăng xuất</Text>
       </TouchableOpacity>
@@ -149,6 +177,18 @@ const styles = StyleSheet.create({
   info: { fontSize: 16, fontWeight: '700', color: colors.primary },
   sub: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
   mqttErr: { fontSize: 12, color: colors.warning, marginTop: 6, fontWeight: '600' },
+  presetRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  presetChip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  presetChipActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
+  presetText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
+  presetTextActive: { color: colors.primary },
   label: {
     fontSize: 12,
     fontWeight: '600',
@@ -174,15 +214,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryBtnText: { color: colors.bg, fontWeight: '800', fontSize: 14 },
-  secondaryBtn: {
-    backgroundColor: colors.infoBg,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  secondaryBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   logoutBtn: {
     backgroundColor: colors.dangerBg,
     borderWidth: 1,

@@ -51,7 +51,9 @@ export function LoginScreen() {
       username: mqttUserInput,
     });
     if (!parsedBroker.success) {
-      setLocalError(parsedBroker.error.issues[0]?.message || 'Cấu hình Server/Broker không hợp lệ');
+      setLocalError(
+        parsedBroker.error.issues[0]?.message || 'Cấu hình Server/Broker không hợp lệ'
+      );
       return;
     }
 
@@ -74,10 +76,10 @@ export function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Text style={styles.badge}>SMARTHOME IOT • LAB 3</Text>
+          <Text style={styles.badge}>SMARTHOME IOT • LAB 3 (PHASE 0)</Text>
           <Text style={styles.title}>Trung tâm Điều khiển</Text>
           <Text style={styles.subtitle}>
-            Giám sát môi trường & an ninh thời gian thực qua EMQX WSS + REST API
+            Kiến trúc Clean Architecture + MVVM kết nối EMQX Cloud WSS (:8084) & REST API
           </Text>
         </View>
 
@@ -121,7 +123,9 @@ export function LoginScreen() {
             onPress={() => setShowAdvanced((prev) => !prev)}
           >
             <Text style={styles.advancedToggleText}>
-              {showAdvanced ? '▾ Ẩn cấu hình Server & Broker' : '▸ Cấu hình Render API URL & EMQX WSS'}
+              {showAdvanced
+                ? '▾ Ẩn cấu hình Server & Broker'
+                : '▸ Cấu hình Render API URL & EMQX WSS'}
             </Text>
           </TouchableOpacity>
 
@@ -261,6 +265,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 14,
   },
+  hint: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
   advancedToggle: { marginTop: spacing.md, paddingVertical: 6 },
   advancedToggleText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   advancedBox: {
@@ -269,6 +274,18 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  presetRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  presetChip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  presetChipActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
+  presetText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
+  presetTextActive: { color: colors.primary },
   errorBox: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
@@ -287,36 +304,10 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: colors.bg, fontSize: 15, fontWeight: '800' },
-  hint: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
   apiPreview: {
     marginTop: spacing.sm,
     fontSize: 11,
     color: colors.textMuted,
     textAlign: 'center',
-  },
-  presetRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 4,
-  },
-  presetChip: {
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  presetChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.infoBg,
-  },
-  presetText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  presetTextActive: {
-    color: colors.primary,
   },
 });

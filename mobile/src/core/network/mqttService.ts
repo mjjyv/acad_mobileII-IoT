@@ -1,17 +1,20 @@
 import { Client, Message } from 'paho-mqtt';
+import type { z } from 'zod';
 import { buildDeviceTopics } from '../config/env';
 import {
   mqttAlertSchema,
+  mqttLightStateSchema,
   mqttRelayStateSchema,
   mqttSecurityStateSchema,
+  mqttShadeStateSchema,
   mqttTelemetrySchema,
 } from '../utils/validators';
-import type { z } from 'zod';
 
 export type MqttConnectionStatus = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'RECONNECTING';
 
 export type TelemetryPayload = z.infer<typeof mqttTelemetrySchema>;
 export type AlertPayload = z.infer<typeof mqttAlertSchema>;
+export type LightStatePayload = z.infer<typeof mqttLightStateSchema>;
 
 export interface MqttConnectParams {
   wsUrl: string;
@@ -26,6 +29,8 @@ export interface MqttListeners {
   onTelemetry?: (data: TelemetryPayload) => void;
   onRelayState?: (relayState: boolean) => void;
   onSecurityState?: (securityArmed: boolean) => void;
+  onLightState?: (light: LightStatePayload) => void;
+  onShadeState?: (shadePercent: number) => void;
   onAlert?: (alert: AlertPayload) => void;
 }
 
@@ -69,7 +74,6 @@ class MqttService {
     this.manualDisconnect = false;
 
     const cleanParams: MqttConnectParams = {
-      ...params,
       wsUrl: params.wsUrl.trim(),
       username: params.username.trim(),
       password: params.password.trim(),
@@ -138,7 +142,7 @@ class MqttService {
             this.reconnectAttempt = 0;
             this.setStatus(
               'DISCONNECTED',
-              `Sai Username hoặc Password MQTT (${cleanParams.username}). Hãy vào tab Cài đặt kiểm tra lại mật khẩu trên EMQX Cloud.`
+              `Sai Username hoặc Password MQTT (${cleanParams.username}). Hãy kiểm tra lại trong tab Cài đặt.`
             );
             return;
           }
@@ -179,7 +183,7 @@ class MqttService {
           this.client.disconnect();
         }
       } catch {
-        // Bỏ qua lỗi khi ngắt client cũ
+        // Bỏ qua lỗi ngắt kết nối cũ
       }
       this.client = null;
     }
@@ -250,6 +254,22 @@ class MqttService {
       const result = mqttSecurityStateSchema.safeParse(parsedJson);
       if (result.success) {
         this.listeners.onSecurityState?.(result.data.securityArmed);
+      }
+      return;
+    }
+
+    if (topic === topics.stateLight) {
+      const result = mqttLightStateSchema.safeParse(parsedJson);
+      if (result.success) {
+        this.listeners.onLightState?.(result.data);
+      }
+      return;
+    }
+
+    if (topic === topics.stateShade) {
+      const result = mqttShadeStateSchema.safeParse(parsedJson);
+      if (result.success) {
+        this.listeners.onShadeState?.(result.data.shadePercent);
       }
       return;
     }

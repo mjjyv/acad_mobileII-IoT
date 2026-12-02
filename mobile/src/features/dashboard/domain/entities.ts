@@ -1,3 +1,6 @@
+export type LightMode = 'WARM' | 'NEUTRAL' | 'COOL';
+export type SceneId = 'HOME' | 'AWAY' | 'NIGHT';
+
 export interface SensorTelemetry {
   temperature: number;
   humidity: number;
@@ -5,6 +8,7 @@ export interface SensorTelemetry {
   soilMoisture: number;
   distanceCm: number;
   upsVoltage: number;
+  gasPpm: number;
   door1Open: boolean;
   door2Open: boolean;
   recordedAt: string;
@@ -15,6 +19,10 @@ export interface SmartHomeDevice {
   isOnline: boolean;
   relayState: boolean;
   securityArmed: boolean;
+  lightOn: boolean;
+  lightBrightness: number;
+  lightMode: LightMode;
+  shadePercent: number;
   lastSeenAt: string | null;
 }
 
@@ -29,14 +37,12 @@ export interface AccessLogItem {
 export interface AutomationRule {
   id: string;
   deviceId: string;
-  metric: 'pm25' | 'soil_moisture' | 'temperature' | 'ups_voltage';
+  metric: 'pm25' | 'soil_moisture' | 'temperature' | 'ups_voltage' | 'gas_ppm';
   operator: 'GT' | 'LT' | 'EQ';
   thresholdValue: number;
   actionType: 'RELAY_ON' | 'RELAY_OFF' | 'PUSH_ALERT';
   isActive: boolean;
 }
-
-export type SceneId = 'HOME' | 'AWAY' | 'NIGHT';
 
 export interface SecurityAlert {
   alertType: string;
@@ -47,6 +53,10 @@ export interface SecurityAlert {
 
 export function isAirPolluted(pm25: number): boolean {
   return pm25 > 150;
+}
+
+export function isGasDanger(gasPpm: number): boolean {
+  return gasPpm > 600;
 }
 
 export function isSoilDry(soilMoisture: number): boolean {

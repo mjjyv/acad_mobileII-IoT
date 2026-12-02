@@ -26,7 +26,11 @@ export function buildDeviceTopics(deviceCode: string) {
     alerts: `${prefix}/alerts`,
     cmdRelay: `${prefix}/cmd/relay`,
     cmdSecurity: `${prefix}/cmd/security`,
+    cmdLight: `${prefix}/cmd/light`,
+    cmdShade: `${prefix}/cmd/shade`,
     stateRelay: `${prefix}/state/relay`,
     stateSecurity: `${prefix}/state/security`,
+    stateLight: `${prefix}/state/light`,
+    stateShade: `${prefix}/state/shade`,
   };
 }

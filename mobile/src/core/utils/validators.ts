@@ -29,7 +29,7 @@ export const brokerConfigSchema = z.object({
 
 export const ruleThresholdSchema = z
   .object({
-    metric: z.enum(['pm25', 'soil_moisture', 'temperature', 'ups_voltage']),
+    metric: z.enum(['pm25', 'soil_moisture', 'temperature', 'ups_voltage', 'gas_ppm']),
     operator: z.enum(['GT', 'LT', 'EQ']),
     thresholdValue: z.number(),
     actionType: z.enum(['RELAY_ON', 'RELAY_OFF', 'PUSH_ALERT']),
@@ -41,6 +41,7 @@ export const ruleThresholdSchema = z
       soil_moisture: [0, 100],
       temperature: [-20, 80],
       ups_voltage: [0, 24],
+      gas_ppm: [0, 1000],
     };
     const [min, max] = limits[data.metric];
     if (data.thresholdValue < min || data.thresholdValue > max) {
@@ -52,6 +53,8 @@ export const ruleThresholdSchema = z
     }
   });
 
+export const lightModeSchema = z.enum(['WARM', 'NEUTRAL', 'COOL']);
+
 export const mqttTelemetrySchema = z.object({
   deviceCode: z.string().min(1),
   sensors: z.object({
@@ -61,13 +64,22 @@ export const mqttTelemetrySchema = z.object({
     soilMoisture: z.number(),
     distanceCm: z.number(),
     upsVoltage: z.number(),
+    gasPpm: z.number().default(0),
   }),
   security: z.object({
     door1Open: z.boolean(),
     door2Open: z.boolean(),
     securityArmed: z.boolean(),
   }),
+  light: z
+    .object({
+      on: z.boolean(),
+      brightness: z.number().min(0).max(100),
+      mode: lightModeSchema.default('NEUTRAL'),
+    })
+    .optional(),
   relayState: z.boolean(),
+  shadePercent: z.number().min(0).max(100).optional(),
 });
 
 export const mqttAlertSchema = z.object({
@@ -83,4 +95,14 @@ export const mqttRelayStateSchema = z.object({
 
 export const mqttSecurityStateSchema = z.object({
   securityArmed: z.boolean(),
+});
+
+export const mqttLightStateSchema = z.object({
+  lightOn: z.boolean(),
+  brightness: z.number().min(0).max(100),
+  mode: lightModeSchema.default('NEUTRAL'),
+});
+
+export const mqttShadeStateSchema = z.object({
+  shadePercent: z.number().min(0).max(100),
 });

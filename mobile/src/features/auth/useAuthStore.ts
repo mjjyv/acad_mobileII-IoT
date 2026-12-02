@@ -1,9 +1,13 @@
-import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
 import { DEFAULT_CONFIG } from '@/core/config/env';
-import { apiClient, extractApiErrorMessage, setApiAuthToken, setApiBaseUrl } from '@/core/network/apiClient';
+import {
+  apiClient,
+  extractApiErrorMessage,
+  setApiAuthToken,
+  setApiBaseUrl,
+} from '@/core/network/apiClient';
 import { mqttService } from '@/core/network/mqttService';
-import { registerDevicePushToken, unregisterDevicePushToken } from '@/core/services/pushNotificationService';
 
 const STORAGE_KEY = 'smarthome_auth_v1';
 
@@ -27,7 +31,6 @@ interface AuthStore extends PersistedAuthState {
   hydrated: boolean;
   isLoading: boolean;
   error: string | null;
-  fcmToken: string | null;
   hydrate: () => Promise<void>;
   login: (params: {
     email: string;
@@ -63,7 +66,6 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   hydrated: false,
   isLoading: false,
   error: null,
-  fcmToken: null,
 
   hydrate: async () => {
     try {
@@ -88,7 +90,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         return;
       }
     } catch {
-      // Dùng cấu hình mặc định nếu storage lỗi
+      // Dùng cấu hình mặc định nếu đọc AsyncStorage lỗi
     }
     setApiBaseUrl(DEFAULT_CONFIG.apiBaseUrl);
     set({ hydrated: true });
@@ -117,16 +119,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         apiBaseUrl: nextApiUrl,
         mqttWsUrl: (mqttWsUrl || data.mqtt?.wsUrl || get().mqttWsUrl).trim(),
         mqttUser: (mqttUser || data.mqtt?.username || get().mqttUser).trim(),
-        mqttPass: mqttPass !== undefined ? mqttPass : get().mqttPass,
+        mqttPass: mqttPass !== undefined ? mqttPass.trim() : get().mqttPass,
       };
 
       await savePersisted(nextState);
       set({ ...nextState, isLoading: false, error: null });
-
-      const pushToken = await registerDevicePushToken();
-      if (pushToken) {
-        set({ fcmToken: pushToken });
-      }
       return true;
     } catch (err) {
       set({ isLoading: false, error: extractApiErrorMessage(err) });
@@ -144,15 +141,14 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       apiBaseUrl: params.apiBaseUrl.trim(),
       mqttWsUrl: params.mqttWsUrl.trim(),
       mqttUser: params.mqttUser.trim(),
-      mqttPass: params.mqttPass,
+      mqttPass: params.mqttPass.trim(),
     };
     await savePersisted(nextState);
     set(nextState);
   },
 
   logout: async () => {
-    const { fcmToken, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode } = get();
-    await unregisterDevicePushToken(fcmToken);
+    const { apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode } = get();
     mqttService.disconnect();
     setApiAuthToken(null);
     await savePersisted({
@@ -164,7 +160,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       mqttUser,
       mqttPass,
     });
-    set({ accessToken: null, user: null, fcmToken: null, error: null });
+    set({ accessToken: null, user: null, error: null });
   },
 
   clearError: () => set({ error: null }),

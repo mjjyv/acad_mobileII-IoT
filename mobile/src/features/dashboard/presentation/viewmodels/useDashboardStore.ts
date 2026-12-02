@@ -1,10 +1,8 @@
 import { create } from 'zustand';
-import { buildDeviceTopics } from '@/core/config/env';
 import { extractApiErrorMessage } from '@/core/network/apiClient';
 import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttService';
 import { deviceRepository } from '../../data/deviceRepository';
 import type {
-  SceneId,
   SecurityAlert,
   SensorTelemetry,
   SmartHomeDevice,
@@ -16,9 +14,6 @@ interface DashboardStore {
   device: SmartHomeDevice;
   telemetry: SensorTelemetry | null;
   recentAlerts: SecurityAlert[];
-  relayPending: boolean;
-  armedPending: boolean;
-  scenePending: SceneId | null;
   isFetchingLatest: boolean;
   apiError: string | null;
   initRealtime: (params: {
@@ -28,9 +23,6 @@ interface DashboardStore {
     deviceCode: string;
   }) => Promise<void>;
   refreshLatest: (deviceCode: string) => Promise<void>;
-  toggleRelay: (nextState: boolean) => Promise<void>;
-  toggleSecurityArmed: (nextState: boolean) => Promise<void>;
-  runScene: (sceneId: SceneId) => Promise<void>;
   pushLiveAlert: (alert: SecurityAlert) => void;
 }
 
@@ -42,13 +34,14 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     isOnline: false,
     relayState: false,
     securityArmed: true,
+    lightOn: false,
+    lightBrightness: 80,
+    lightMode: 'NEUTRAL',
+    shadePercent: 0,
     lastSeenAt: null,
   },
   telemetry: null,
   recentAlerts: [],
-  relayPending: false,
-  armedPending: false,
-  scenePending: null,
   isFetchingLatest: false,
   apiError: null,
 
@@ -78,6 +71,10 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
             isOnline: true,
             relayState: payload.relayState,
             securityArmed: payload.security.securityArmed,
+            lightOn: payload.light?.on ?? s.device.lightOn,
+            lightBrightness: payload.light?.brightness ?? s.device.lightBrightness,
+            lightMode: payload.light?.mode ?? s.device.lightMode,
+            shadePercent: payload.shadePercent ?? s.device.shadePercent,
             lastSeenAt: new Date().toISOString(),
           },
           telemetry: {
@@ -86,21 +83,26 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
             door2Open: payload.security.door2Open,
             recordedAt: new Date().toISOString(),
           },
-          relayPending: false,
-          armedPending: false,
         }));
       },
       onRelayState: (relayState) => {
-        set((s) => ({
-          device: { ...s.device, relayState },
-          relayPending: false,
-        }));
+        set((s) => ({ device: { ...s.device, relayState } }));
       },
       onSecurityState: (securityArmed) => {
+        set((s) => ({ device: { ...s.device, securityArmed } }));
+      },
+      onLightState: (light) => {
         set((s) => ({
-          device: { ...s.device, securityArmed },
-          armedPending: false,
+          device: {
+            ...s.device,
+            lightOn: light.lightOn,
+            lightBrightness: light.brightness,
+            lightMode: light.mode,
+          },
         }));
+      },
+      onShadeState: (shadePercent) => {
+        set((s) => ({ device: { ...s.device, shadePercent } }));
       },
       onAlert: (alert) => {
         get().pushLiveAlert({
@@ -128,113 +130,6 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     } catch (err) {
       set({
         isFetchingLatest: false,
-        apiError: extractApiErrorMessage(err),
-      });
-    }
-  },
-
-  toggleRelay: async (nextState: boolean) => {
-    const code = get().device.deviceCode;
-    const topics = buildDeviceTopics(code);
-    set({ relayPending: true, apiError: null });
-
-    const published = mqttService.publishCommand(
-      topics.cmdRelay,
-      { relayState: nextState, manualOverride: true },
-      1
-    );
-
-    if (!published) {
-      try {
-        await deviceRepository.controlDevice(code, {
-          relayState: nextState,
-          manualOverride: true,
-        });
-        set((s) => ({
-          device: { ...s.device, relayState: nextState },
-          relayPending: false,
-        }));
-      } catch (err) {
-        set({ relayPending: false, apiError: extractApiErrorMessage(err) });
-      }
-      return;
-    }
-
-    // Timeout an toàn nếu ESP32 offline không phản hồi state/relay
-    setTimeout(() => {
-      if (get().relayPending) {
-        set({ relayPending: false });
-      }
-    }, 5000);
-  },
-
-  toggleSecurityArmed: async (nextState: boolean) => {
-    const code = get().device.deviceCode;
-    const topics = buildDeviceTopics(code);
-    set({ armedPending: true, apiError: null });
-
-    const published = mqttService.publishCommand(
-      topics.cmdSecurity,
-      { securityArmed: nextState },
-      1
-    );
-
-    if (!published) {
-      try {
-        await deviceRepository.controlDevice(code, { securityArmed: nextState });
-        set((s) => ({
-          device: { ...s.device, securityArmed: nextState },
-          armedPending: false,
-        }));
-      } catch (err) {
-        set({ armedPending: false, apiError: extractApiErrorMessage(err) });
-      }
-      return;
-    }
-
-    setTimeout(() => {
-      if (get().armedPending) {
-        set({ armedPending: false });
-      }
-    }, 5000);
-  },
-
-  runScene: async (sceneId: SceneId) => {
-    const code = get().device.deviceCode;
-    const topics = buildDeviceTopics(code);
-    const config: Record<SceneId, { relayState: boolean; manualOverride: boolean; securityArmed: boolean }> = {
-      HOME: { relayState: true, manualOverride: true, securityArmed: false },
-      AWAY: { relayState: false, manualOverride: false, securityArmed: true },
-      NIGHT: { relayState: false, manualOverride: true, securityArmed: true },
-    };
-    const preset = config[sceneId];
-
-    set({ scenePending: sceneId, apiError: null });
-
-    mqttService.publishCommand(
-      topics.cmdRelay,
-      { relayState: preset.relayState, manualOverride: preset.manualOverride },
-      1
-    );
-    mqttService.publishCommand(
-      topics.cmdSecurity,
-      { securityArmed: preset.securityArmed },
-      1
-    );
-
-    try {
-      const res = await deviceRepository.triggerScene(code, sceneId);
-      set((s) => ({
-        device: {
-          ...s.device,
-          relayState: res.updatedState.relayState,
-          securityArmed: res.updatedState.securityArmed,
-        },
-        scenePending: null,
-      }));
-    } catch (err) {
-      set({
-        scenePending: null,
         apiError: extractApiErrorMessage(err),
       });
     }

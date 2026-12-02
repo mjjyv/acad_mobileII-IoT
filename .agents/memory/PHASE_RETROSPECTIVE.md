@@ -107,3 +107,14 @@
   - `references/updates/2026-12-02-master-rebuild-plan.md`: Đồng bộ 3 kịch bản `HOME`, `AWAY`, `NIGHT` cho đủ Relay + Armed + Đèn RGB + Rèm Servo.
 - **Vấn đề kỹ thuật đã giải quyết:**
   - *Đặc tuyến `AOUT` mặc định của `wokwi-gas-sensor` trên Wokwi:* Khi chạy live `sketch.ino` Phase A ở trạng thái mặc định `ppm="250"`, `SensorLog` trong Supabase ghi nhận `gasPpm = 885` (`rawGas ≈ 3624/4095`), vượt ngưỡng `600`. Đã hiệu chỉnh trong `firmware/sketch.ino` (`constrain(map(rawGas, 3400, 4095, 150, 1000), 0, 1000)`) để không khí sạch hiển thị `~420 ppm` an toàn và khi kéo cao trên Wokwi mới vượt `> 600 ppm`.
+
+
+---
+
+### Lab 3 — Phase 0: Core Clean Architecture, Auth & EMQX WSS (`2026-12-02`)
+- **Luồng làm việc hiệu quả nhất:** Thiết kế tầng `src/core/` và `domain/entities.ts` dùng ngay hợp đồng dữ liệu đầy đủ của Phase A/B (`gasPpm`, `lightOn/Brightness/Mode`, `shadePercent`, `gas_ppm` rule) ngay từ Phase 0, sau đó nối màn hình `LoginScreen`, `DashboardScreen` (snapshot & banner) và `SettingsScreen` để chạy thử nghiệm tức thì.
+- **Trích dẫn tài liệu đã khai thác:**
+  - `references/updates/2026-12-02-master-rebuild-plan.md`: Bám sát phạm vi Phase 0 và quy chuẩn Tổng kết + HDSD sau phase.
+  - `docs/05-uml-react-native-arch.md#L133-L176`: Cấu trúc `core/`, `features/`, `navigation/` + `zod.safeParse()` + exponential backoff.
+- **Vấn đề kỹ thuật đã cải tiến so với v1:**
+  - *Icon Bottom Tab sắc nét đa nền tảng:* Thay thế ký tự Emoji đơn sắc trên Linux/Web bằng icon SVG vector (`react-native-svg`) đổi màu theo `focused` trong `AppNavigator.tsx`.
