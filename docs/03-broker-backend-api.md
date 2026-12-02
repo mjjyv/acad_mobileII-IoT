@@ -177,13 +177,14 @@ erDiagram
 
 | Nhóm | Method | Endpoint URL | Xác thực | Mô tả nghiệp vụ |
 | :--- | :---: | :--- | :--- | :--- |
-| **Health** | `GET` | `/health` | Public | Endpoint nhẹ dùng cho Cron-job / UptimeRobot ping mỗi 10 phút giữ Render Free luôn thức. |
+| **Health** | `GET` | `/` & `/health` | Public | Trả trạng thái dịch vụ và dùng cho UptimeRobot ping mỗi 10 phút giữ Render Free luôn thức. |
 | **Auth** | `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy `accessToken` (JWT) và thông số WSS (`:8084`) kết nối EMQX Cloud cho React Native. |
 | **Monitor** | `GET` | `/api/v1/devices/:code/latest` | `Bearer JWT` | Lấy snapshot cảm biến & trạng thái thiết bị gần nhất từ Upstash Redis / Neon PostgreSQL. |
 | **History** | `GET` | `/api/v1/sensors/history` | `Bearer JWT` | Truy vấn lịch sử theo `?deviceCode=...&from=...&to=...&limit=100` để vẽ biểu đồ. |
-| **Access Log** | `GET` | `/api/v1/devices/:code/access-logs` | `Bearer JWT` | Lấy nhật ký mở khóa Keypad, đột nhập và điều khiển từ xa. |
-| **Control** | `POST` | `/api/v1/devices/:code/control` | `Bearer JWT` | Endpoint dự phòng (Backend đồng thời Publish vào topic `cmd/relay` / `cmd/security`). |
-| **Rules** | `GET/POST/PUT` | `/api/v1/devices/:code/rules` | `Bearer JWT` | Quản trị ngưỡng tự động hóa (Rule Engine). |
+| **Access Log** | `GET` | `/api/v1/devices/:code/access-logs` | `Bearer JWT` | Lấy nhật ký mở khóa Keypad, đột nhập, kích hoạt kịch bản và điều khiển từ xa. |
+| **Control** | `POST` | `/api/v1/devices/:code/control` | `Bearer JWT` | Endpoint dự phòng (Backend đồng thời Publish `cmd/relay` / `cmd/security` và xóa cache). |
+| **Scenes** | `POST` | `/api/v1/devices/:code/scenes/:sceneId` | `Bearer JWT` | Kích hoạt kịch bản sống 1 chạm (`HOME` / `AWAY` / `NIGHT`), đồng bộ Relay + Armed + AccessLog. |
+| **Rules** | `GET/POST/PUT/DELETE` | `/api/v1/devices/:code/rules` | `Bearer JWT` | Quản trị (thêm, sửa, bật/tắt, xóa) ngưỡng tự động hóa (Rule Engine). |
 | **Security** | `PUT` | `/api/v1/devices/:code/pin` | `Bearer JWT` | Đổi mật khẩu 4 số cho Keypad 3x4 từ xa (validate Zod `^\d{4}$`). |
 | **Push Token** | `POST` | `/api/v1/notifications/token` | `Bearer JWT` | Đăng ký hoặc làm mới `fcmToken` của thiết bị React Native vào `USER_FCM_TOKENS`. |
 

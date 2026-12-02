@@ -150,23 +150,22 @@ mobile/
     │   │   ├── data/                # DeviceApiDataSource, TelemetryDto, DeviceRepositoryImpl
     │   │   ├── domain/              # Entities, DeviceRepository interface, UseCases
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardViewModel.ts (Zustand/Hooks kết hợp MQTT stream)
+    │   │       ├── viewmodels/      # useDashboardStore.ts (Zustand kết hợp MQTT stream + Smart Scenes)
     │   │       ├── screens/         # DashboardScreen.tsx, SensorChartScreen.tsx
-    │   │       └── components/      # ConnectionBanner.tsx, SensorCard.tsx, RelayControlCard.tsx
+    │   │       └── components/      # ConnectionBanner.tsx, SmartHomeVisualCard.tsx (2.5D SVG), SmartScenesCard.tsx, SensorCard.tsx, RelayControlCard.tsx
     │   │
-    │   └── security/                # Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo
+    │   └── security/                # Nhật ký ra vào (lọc), Đổi mã PIN Keypad 3x4, Rule Builder & Chi tiết cảnh báo
     │       ├── data/
     │       ├── domain/
     │       └── presentation/
-    │           ├── viewmodels/      # useSecurityViewModel.ts (Validate PIN 4 chữ số)
-    │           └── screens/         # SecurityScreen.tsx, AlertDetailScreen.tsx, RulesScreen.tsx
+    │           └── screens/         # SecurityScreen.tsx (PIN + Rule Builder/Delete + Logs), AlertDetailScreen.tsx, SettingsScreen.tsx
     │
     └── navigation/                  # AppNavigator.tsx (BottomTabs + Stack + navigationRef cho Deep Link)
 ```
 
 ### Quy chuẩn Thực thi Bắt buộc trên React Native
 
-1. **Giao diện & UX (`1,0đ`):** Banner trạng thái kép ở đầu Dashboard (trạng thái kết nối Broker của App + trạng thái LWT `online`/`offline` của ESP32); card chỉ số đổi màu cảnh báo trực quan khi vượt ngưỡng; Bottom Tabs phân tách rõ *Dashboard*, *Biểu đồ*, *An ninh* và *Cài đặt*.
+1. **Giao diện & UX (`1,0đ`):** Banner trạng thái kép ở đầu Dashboard (trạng thái kết nối Broker của App + trạng thái LWT `online`/`offline` của ESP32); **Mô hình Ngôi nhà Trực quan 2.5D (`SmartHomeVisualCard` SVG)** phản chiếu trực tiếp 2 cửa, đèn tải Relay, bụi PM2.5, độ ẩm đất, radar HC-SR04 và pin UPS; khối **Smart Scenes 1 chạm** (*Về nhà*, *Ra ngoài*, *Ban đêm*); card chỉ số đổi màu cảnh báo khi vượt ngưỡng (`PM2.5 > 150`, `UPS < 3.3V`, `Đất < 30%`); Bottom Tabs phân tách rõ *Giám sát*, *Biểu đồ*, *An ninh* và *Cài đặt*.
 2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **EMQX Cloud Serverless** qua giao thức **`wss://yfdc22a2.ala.asia-southeast1.emqxsl.com:8084/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
 3. **Hiển thị & Điều khiển ESP32 (`1,5đ`):** Publish lệnh JSON vào `.../cmd/relay` và `.../cmd/security` với `QoS 1`, hiển thị trạng thái chờ đồng bộ cho tới khi nhận xác nhận từ `.../state/relay` hoặc `.../state/security`.
 4. **Xử lý lỗi & Độ ổn định (`0,5đ`):**

@@ -36,6 +36,8 @@ export interface AutomationRule {
   isActive: boolean;
 }
 
+export type SceneId = 'HOME' | 'AWAY' | 'NIGHT';
+
 export interface SecurityAlert {
   alertType: string;
   severity: string;
@@ -44,7 +46,7 @@ export interface SecurityAlert {
 }
 
 export function isAirPolluted(pm25: number): boolean {
-  return pm25 > 100;
+  return pm25 > 150;
 }
 
 export function isSoilDry(soilMoisture: number): boolean {
@@ -52,5 +54,13 @@ export function isSoilDry(soilMoisture: number): boolean {
 }
 
 export function isUpsLow(upsVoltage: number): boolean {
-  return upsVoltage < 10.5;
+  return upsVoltage < 3.3;
+}
+
+export function isTempHigh(temperature: number): boolean {
+  return temperature > 38;
+}
+
+export function isObjectNear(distanceCm: number): boolean {
+  return distanceCm > 0 && distanceCm < 50;
 }

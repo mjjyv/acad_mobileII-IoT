@@ -187,8 +187,86 @@ deviceRouter.post('/devices/:code/control', async (req, res, next) => {
       },
     });
 
+    await redisCache.del(`device:${device.deviceCode}:latest`);
+
     res.json({
       deviceCode: updated.deviceCode,
+      updatedState: {
+        relayState: updated.relayState,
+        securityArmed: updated.securityArmed,
+      },
+      syncStatus: mqttService.isConnected() ? 'PUBLISHED_TO_BROKER' : 'BROKER_DISCONNECTED',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const sceneParamSchema = z.enum(['HOME', 'AWAY', 'NIGHT']);
+
+const SCENE_PRESETS = {
+  HOME: {
+    label: 'Về nhà',
+    relayState: true,
+    manualOverride: true,
+    securityArmed: false,
+  },
+  AWAY: {
+    label: 'Ra ngoài',
+    relayState: false,
+    manualOverride: false,
+    securityArmed: true,
+  },
+  NIGHT: {
+    label: 'Ban đêm',
+    relayState: false,
+    manualOverride: true,
+    securityArmed: true,
+  },
+} as const;
+
+deviceRouter.post('/devices/:code/scenes/:sceneId', async (req, res, next) => {
+  try {
+    const parsedScene = sceneParamSchema.safeParse(req.params.sceneId.toUpperCase());
+    if (!parsedScene.success) {
+      throw new AppError(400, 'Invalid sceneId. Allowed values: HOME, AWAY, NIGHT');
+    }
+
+    const sceneId = parsedScene.data;
+    const preset = SCENE_PRESETS[sceneId];
+    const device = await getOwnedDevice(req.params.code, req.user!.userId);
+
+    mqttService.publishCommand(device.deviceCode, 'cmd/relay', {
+      relayState: preset.relayState,
+      manualOverride: preset.manualOverride,
+    });
+    mqttService.publishCommand(device.deviceCode, 'cmd/security', {
+      securityArmed: preset.securityArmed,
+    });
+
+    const [updated] = await prisma.$transaction([
+      prisma.device.update({
+        where: { id: device.id },
+        data: {
+          relayState: preset.relayState,
+          securityArmed: preset.securityArmed,
+        },
+      }),
+      prisma.accessLog.create({
+        data: {
+          deviceId: device.id,
+          eventType: 'SCENE_RUN',
+          isSuccess: true,
+          description: `Kích hoạt kịch bản "${preset.label}" (${sceneId}): relay=${preset.relayState}, armed=${preset.securityArmed}`,
+        },
+      }),
+    ]);
+
+    await redisCache.del(`device:${device.deviceCode}:latest`);
+
+    res.json({
+      deviceCode: updated.deviceCode,
+      sceneId,
       updatedState: {
         relayState: updated.relayState,
         securityArmed: updated.securityArmed,
@@ -250,6 +328,26 @@ deviceRouter.put('/devices/:code/rules/:ruleId', async (req, res, next) => {
       data: body,
     });
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+deviceRouter.delete('/devices/:code/rules/:ruleId', async (req, res, next) => {
+  try {
+    const device = await getOwnedDevice(req.params.code, req.user!.userId);
+    const existing = await prisma.automationRule.findFirst({
+      where: { id: req.params.ruleId, deviceId: device.id },
+    });
+    if (!existing) {
+      throw new AppError(404, 'Rule not found');
+    }
+
+    await prisma.automationRule.delete({
+      where: { id: existing.id },
+    });
+
+    res.json({ deleted: true, id: existing.id });
   } catch (err) {
     next(err);
   }

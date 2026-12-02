@@ -5,10 +5,18 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { navigateToSettings, type RootStackParamList } from '@/navigation/navigationRef';
-import { isAirPolluted, isSoilDry, isUpsLow } from '../../domain/entities';
+import {
+  isAirPolluted,
+  isObjectNear,
+  isSoilDry,
+  isTempHigh,
+  isUpsLow,
+} from '../../domain/entities';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { RelayControlCard } from '../components/RelayControlCard';
 import { SensorCard } from '../components/SensorCard';
+import { SmartHomeVisualCard } from '../components/SmartHomeVisualCard';
+import { SmartScenesCard } from '../components/SmartScenesCard';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
 export function DashboardScreen() {
@@ -22,12 +30,14 @@ export function DashboardScreen() {
     recentAlerts,
     relayPending,
     armedPending,
+    scenePending,
     isFetchingLatest,
     apiError,
     initRealtime,
     refreshLatest,
     toggleRelay,
     toggleSecurityArmed,
+    runScene,
   } = useDashboardStore();
 
   const handleReconnect = () => {
@@ -97,6 +107,23 @@ export function DashboardScreen() {
         </TouchableOpacity>
       ) : null}
 
+      <SmartHomeVisualCard
+        relayState={device.relayState}
+        securityArmed={device.securityArmed}
+        telemetry={telemetry}
+        relayPending={relayPending}
+        armedPending={armedPending}
+        onToggleRelay={() => void toggleRelay(!device.relayState)}
+        onToggleArmed={() => void toggleSecurityArmed(!device.securityArmed)}
+      />
+
+      <SmartScenesCard
+        relayState={device.relayState}
+        securityArmed={device.securityArmed}
+        scenePending={scenePending}
+        onRunScene={(sceneId) => void runScene(sceneId)}
+      />
+
       <RelayControlCard
         relayState={device.relayState}
         securityArmed={device.securityArmed}
@@ -120,8 +147,8 @@ export function DashboardScreen() {
           title="Nhiệt độ"
           value={telemetry ? telemetry.temperature.toFixed(1) : '--'}
           unit="°C"
-          status={telemetry && telemetry.temperature > 38 ? 'warning' : 'normal'}
-          subtitle={telemetry && telemetry.temperature > 38 ? 'Nhiệt độ cao' : 'Bình thường'}
+          status={telemetry && isTempHigh(telemetry.temperature) ? 'warning' : 'normal'}
+          subtitle={telemetry && isTempHigh(telemetry.temperature) ? 'Nhiệt độ cao' : 'Bình thường'}
         />
         <SensorCard
           title="Độ ẩm không khí"
@@ -135,7 +162,7 @@ export function DashboardScreen() {
           unit="µg/m³"
           status={telemetry && isAirPolluted(telemetry.pm25) ? 'critical' : 'normal'}
           subtitle={
-            telemetry && isAirPolluted(telemetry.pm25) ? 'Ô nhiễm vượt ngưỡng!' : 'Không khí sạch'
+            telemetry && isAirPolluted(telemetry.pm25) ? 'Ô nhiễm (>150)!' : 'Không khí sạch'
           }
         />
         <SensorCard
@@ -149,15 +176,15 @@ export function DashboardScreen() {
           title="Khoảng cách (HC-SR04)"
           value={telemetry ? telemetry.distanceCm.toFixed(1) : '--'}
           unit="cm"
-          status={telemetry && telemetry.distanceCm < 50 ? 'warning' : 'normal'}
-          subtitle={telemetry && telemetry.distanceCm < 50 ? 'Có vật thể gần!' : 'An toàn'}
+          status={telemetry && isObjectNear(telemetry.distanceCm) ? 'warning' : 'normal'}
+          subtitle={telemetry && isObjectNear(telemetry.distanceCm) ? 'Có vật thể gần!' : 'An toàn'}
         />
         <SensorCard
           title="Điện áp UPS"
           value={telemetry ? telemetry.upsVoltage.toFixed(2) : '--'}
           unit="V"
           status={telemetry && isUpsLow(telemetry.upsVoltage) ? 'critical' : 'normal'}
-          subtitle={telemetry && isUpsLow(telemetry.upsVoltage) ? 'Mất điện / Pin yếu!' : 'Nguồn ổn định'}
+          subtitle={telemetry && isUpsLow(telemetry.upsVoltage) ? 'Mất điện (<3.3V)!' : 'Nguồn ổn định'}
         />
       </View>
 

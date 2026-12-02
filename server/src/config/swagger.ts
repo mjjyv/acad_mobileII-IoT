@@ -130,6 +130,22 @@ export const swaggerDocument = {
         responses: { '201': { description: 'Rule created' } },
       },
     },
+    '/api/v1/devices/{code}/scenes/{sceneId}': {
+      post: {
+        summary: 'Kích hoạt kịch bản sống Smart Scene (HOME | AWAY | NIGHT)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'ESP32_SH_01' } },
+          {
+            name: 'sceneId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', enum: ['HOME', 'AWAY', 'NIGHT'], example: 'HOME' },
+          },
+        ],
+        responses: { '200': { description: 'Scene executed' } },
+      },
+    },
     '/api/v1/devices/{code}/rules/{ruleId}': {
       put: {
         summary: 'Cập nhật luật tự động hóa',
@@ -139,6 +155,15 @@ export const swaggerDocument = {
           { name: 'ruleId', in: 'path', required: true, schema: { type: 'string' } },
         ],
         responses: { '200': { description: 'Rule updated' } },
+      },
+      delete: {
+        summary: 'Xóa luật tự động hóa',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'ESP32_SH_01' } },
+          { name: 'ruleId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Rule deleted' } },
       },
     },
     '/api/v1/devices/{code}/pin': {

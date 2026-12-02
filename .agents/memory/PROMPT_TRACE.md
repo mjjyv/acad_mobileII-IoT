@@ -121,3 +121,15 @@
 5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` thoát mã `0`, không lộ secret khi `git push origin main`.
 - **Gatekeeper Check:** **PASS**.
 - **Outcome:** Đã xử lý triệt để UX & retry logic khi sai mật khẩu MQTT và đảm bảo Dashboard cập nhật đúng `ONLINE` qua fallback REST `/latest` khi WSS chưa kết nối.
+
+
+---
+
+### [TRACE-12] 2026-12-02 — Hoàn thiện Toàn diện Backend & Frontend (2.5D House UI, Smart Scenes, Rule Builder)
+1. **Mục tiêu gốc:** *"Lên kế hoạch hoàn thiện chi tiết cho hệ thống. Từ backend tới frontend (UIUX phải trực quan và thể hiện được functions trong nhu cầu). Triển khai toàn diện."*
+2. **Đặc tả chuẩn hóa:** (a) Backend thêm `POST /api/v1/devices/:code/scenes/:sceneId` (`HOME | AWAY | NIGHT`), `DELETE /api/v1/devices/:code/rules/:ruleId`, làm mới Redis cache khi điều khiển, cập nhật Swagger; (b) Frontend thêm Mô hình Ngôi nhà 2.5D Isometric SVG (`SmartHomeVisualCard`), khối Smart Scenes 1 chạm (`SmartScenesCard`), Rule Builder + Xóa Rule + Bộ lọc Nhật ký trên `SecurityScreen`, và đồng bộ ngưỡng `UPS < 3.3V` / `PM2.5 > 150`.
+3. **Phân hệ chịu tác động:** `server/src/routes/device.routes.ts`, `server/src/config/swagger.ts`, `mobile/src/features/dashboard/*`, `mobile/src/features/security/presentation/screens/SecurityScreen.tsx`, `docs/03`, `docs/05`, `.agents/memory/*`.
+4. **Ràng buộc bất biến:** Không thêm Full 3D WebGL (`expo-gl`/`three.js`) gây nặng/crash Expo Go; dùng `react-native-svg` 2.5D Isometric; không sửa `references/*` hay lộ secret.
+5. **Tiêu chí nghiệm thu:** `server` `typecheck && build` + test live các endpoint mới pass; `mobile` `tsc --noEmit` 0 lỗi; đồng bộ Code-Doc Parity và push lên `origin/main`.
+- **Gatekeeper Check:** **PASS** (chặn 3D WebGL rủi ro, thay bằng 2.5D Isometric SVG mượt 60fps).
+- **Outcome:** Đã hoàn tất 100% Backend + Frontend nâng cấp, kiểm chứng toàn bộ endpoint mới (`Scene INVALID -> 400`, `HOME/AWAY -> 200`, `Create/Delete Rule -> 201/200`) và `mobile tsc --noEmit` (0 lỗi), đồng bộ tài liệu và push lên GitHub.

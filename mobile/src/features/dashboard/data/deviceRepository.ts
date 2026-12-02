@@ -2,6 +2,7 @@ import { apiClient } from '@/core/network/apiClient';
 import type {
   AccessLogItem,
   AutomationRule,
+  SceneId,
   SensorTelemetry,
   SmartHomeDevice,
 } from '../domain/entities';
@@ -118,5 +119,18 @@ export const deviceRepository = {
 
   async updatePin(deviceCode: string, pinCode: string): Promise<void> {
     await apiClient.put(`/devices/${deviceCode}/pin`, { pinCode });
+  },
+
+  async deleteRule(deviceCode: string, ruleId: string): Promise<void> {
+    await apiClient.delete(`/devices/${deviceCode}/rules/${ruleId}`);
+  },
+
+  async triggerScene(deviceCode: string, sceneId: SceneId) {
+    const res = await apiClient.post<{
+      deviceCode: string;
+      sceneId: SceneId;
+      updatedState: { relayState: boolean; securityArmed: boolean };
+    }>(`/devices/${deviceCode}/scenes/${sceneId}`);
+    return res.data;
   },
 };

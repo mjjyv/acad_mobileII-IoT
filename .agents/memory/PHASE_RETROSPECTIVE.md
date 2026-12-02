@@ -73,3 +73,15 @@
 - **Vấn đề kỹ thuật đã giải quyết:**
   - *Render `TS7016` thiếu `@types/*` khi `NODE_ENV=production`:* Chuyển `prisma`, `typescript` và toàn bộ `@types/*` sang `dependencies`, đồng thời ghim `"engines": { "node": ">=20 <23" }` trong `server/package.json` để Render build ổn định mà không cần sửa Build Command thủ công.
   - *MQTT over WSS trên React Native không cần Node core polyfill:* Sử dụng `paho-mqtt` chạy trực tiếp trên `WebSocket` gốc của React Native tới `wss://...:8084/mqtt`, kết hợp exponential backoff và `zod.safeParse()`.
+
+
+---
+
+### Phase 3 (UX Upgrade: 2.5D Visual House, Smart Scenes & Rule Builder) (`2026-12-02`)
+- **Luồng làm việc hiệu quả nhất:** Khóa phạm vi thông minh qua đối chiếu `references/UPDATE/acad_mobileII-final-project-functions.md` với mã nguồn thực tế trước khi code — phát hiện ngay bug lệch ngưỡng `UPS` (`10.5V` vs `3.3V`) và khoảng trống **Nhóm 6 (Smart Scenes)**; nâng cấp đồng bộ từ Backend (`POST /scenes/:sceneId`, `DELETE /rules/:ruleId`) tới UI 2.5D Isometric bằng `react-native-svg`.
+- **Trích dẫn tài liệu đã khai thác:**
+  - `references/UPDATE/acad_mobileII-final-project-agent-guide-02.md#L104-L120`: Xác định Smart Scenes (Nhóm 6 — `85/100`) là nhóm khả thi cao cần hoàn thiện, tránh mở rộng phức tạp Nhóm 1 & 4.
+  - `server/prisma/seed.ts#L44-L55` & `firmware/sketch.ino#L64-L66`: Đối chiếu chuẩn ngưỡng `PM2.5 > 150` và `UPS < 3.3V` để đồng bộ sang Mobile UI.
+- **Vấn đề kỹ thuật đã giải quyết:**
+  - *Tránh rủi ro 3D WebGL trên Expo Go:* Thay thế ý tưởng 3D nặng bằng `SmartHomeVisualCard` 2.5D Isometric dựng trên `react-native-svg` sẵn có, vừa trực quan hóa mọi cảm biến (2 cửa, đèn Relay, bụi PM2.5, đất, HC-SR04, UPS) vừa cho thao tác chạm nhanh.
+  - *Stale cache khi fallback polling:* Xóa Redis key `device:${code}:latest` ngay trong `POST /control` và `POST /scenes/:sceneId` để `/latest` phản ánh trạng thái mới ngay lập tức.

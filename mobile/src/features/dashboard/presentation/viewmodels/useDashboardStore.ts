@@ -3,7 +3,12 @@ import { buildDeviceTopics } from '@/core/config/env';
 import { extractApiErrorMessage } from '@/core/network/apiClient';
 import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttService';
 import { deviceRepository } from '../../data/deviceRepository';
-import type { SecurityAlert, SensorTelemetry, SmartHomeDevice } from '../../domain/entities';
+import type {
+  SceneId,
+  SecurityAlert,
+  SensorTelemetry,
+  SmartHomeDevice,
+} from '../../domain/entities';
 
 interface DashboardStore {
   mqttStatus: MqttConnectionStatus;
@@ -13,6 +18,7 @@ interface DashboardStore {
   recentAlerts: SecurityAlert[];
   relayPending: boolean;
   armedPending: boolean;
+  scenePending: SceneId | null;
   isFetchingLatest: boolean;
   apiError: string | null;
   initRealtime: (params: {
@@ -24,6 +30,7 @@ interface DashboardStore {
   refreshLatest: (deviceCode: string) => Promise<void>;
   toggleRelay: (nextState: boolean) => Promise<void>;
   toggleSecurityArmed: (nextState: boolean) => Promise<void>;
+  runScene: (sceneId: SceneId) => Promise<void>;
   pushLiveAlert: (alert: SecurityAlert) => void;
 }
 
@@ -41,6 +48,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   recentAlerts: [],
   relayPending: false,
   armedPending: false,
+  scenePending: null,
   isFetchingLatest: false,
   apiError: null,
 
@@ -189,6 +197,47 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         set({ armedPending: false });
       }
     }, 5000);
+  },
+
+  runScene: async (sceneId: SceneId) => {
+    const code = get().device.deviceCode;
+    const topics = buildDeviceTopics(code);
+    const config: Record<SceneId, { relayState: boolean; manualOverride: boolean; securityArmed: boolean }> = {
+      HOME: { relayState: true, manualOverride: true, securityArmed: false },
+      AWAY: { relayState: false, manualOverride: false, securityArmed: true },
+      NIGHT: { relayState: false, manualOverride: true, securityArmed: true },
+    };
+    const preset = config[sceneId];
+
+    set({ scenePending: sceneId, apiError: null });
+
+    mqttService.publishCommand(
+      topics.cmdRelay,
+      { relayState: preset.relayState, manualOverride: preset.manualOverride },
+      1
+    );
+    mqttService.publishCommand(
+      topics.cmdSecurity,
+      { securityArmed: preset.securityArmed },
+      1
+    );
+
+    try {
+      const res = await deviceRepository.triggerScene(code, sceneId);
+      set((s) => ({
+        device: {
+          ...s.device,
+          relayState: res.updatedState.relayState,
+          securityArmed: res.updatedState.securityArmed,
+        },
+        scenePending: null,
+      }));
+    } catch (err) {
+      set({
+        scenePending: null,
+        apiError: extractApiErrorMessage(err),
+      });
+    }
   },
 
   pushLiveAlert: (alert) => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -20,6 +20,29 @@ import { deviceRepository } from '@/features/dashboard/data/deviceRepository';
 import type { AccessLogItem, AutomationRule } from '@/features/dashboard/domain/entities';
 import type { RootStackParamList } from '@/navigation/navigationRef';
 
+type MetricType = AutomationRule['metric'];
+type OperatorType = AutomationRule['operator'];
+type ActionType = AutomationRule['actionType'];
+type LogFilter = 'ALL' | 'SECURITY' | 'CONTROL';
+
+const METRICS: { key: MetricType; label: string; defaultThreshold: string; defaultOp: OperatorType }[] = [
+  { key: 'pm25', label: 'PM2.5', defaultThreshold: '150', defaultOp: 'GT' },
+  { key: 'soil_moisture', label: 'Độ ẩm đất', defaultThreshold: '30', defaultOp: 'LT' },
+  { key: 'temperature', label: 'Nhiệt độ', defaultThreshold: '38', defaultOp: 'GT' },
+  { key: 'ups_voltage', label: 'Pin UPS', defaultThreshold: '3.3', defaultOp: 'LT' },
+];
+
+const OPERATORS: { key: OperatorType; label: string }[] = [
+  { key: 'GT', label: 'Lớn hơn (>)' },
+  { key: 'LT', label: 'Nhỏ hơn (<)' },
+];
+
+const ACTIONS: { key: ActionType; label: string }[] = [
+  { key: 'PUSH_ALERT', label: 'Gửi Push' },
+  { key: 'RELAY_ON', label: 'Bật Relay' },
+  { key: 'RELAY_OFF', label: 'Tắt Relay' },
+];
+
 export function SecurityScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { deviceCode } = useAuthStore();
@@ -29,14 +52,23 @@ export function SecurityScreen() {
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [ruleThresholds, setRuleThresholds] = useState<Record<string, string>>({});
   const [logs, setLogs] = useState<AccessLogItem[]>([]);
+  const [logFilter, setLogFilter] = useState<LogFilter>('ALL');
   const [loading, setLoading] = useState(false);
+
+  // Rule Builder state
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [newMetric, setNewMetric] = useState<MetricType>('temperature');
+  const [newOperator, setNewOperator] = useState<OperatorType>('GT');
+  const [newThreshold, setNewThreshold] = useState('38');
+  const [newAction, setNewAction] = useState<ActionType>('PUSH_ALERT');
+  const [creatingRule, setCreatingRule] = useState(false);
 
   const loadSecurityData = useCallback(async () => {
     setLoading(true);
     try {
       const [rulesData, logsData] = await Promise.all([
         deviceRepository.getRules(deviceCode),
-        deviceRepository.getAccessLogs(deviceCode, 30),
+        deviceRepository.getAccessLogs(deviceCode, 40),
       ]);
       setRules(rulesData);
       const map: Record<string, string> = {};
@@ -56,6 +88,18 @@ export function SecurityScreen() {
     void loadSecurityData();
   }, [loadSecurityData]);
 
+  const filteredLogs = useMemo(() => {
+    if (logFilter === 'ALL') return logs;
+    if (logFilter === 'CONTROL') {
+      return logs.filter(
+        (l) => l.eventType === 'REMOTE_CTRL' || l.eventType === 'SCENE_RUN'
+      );
+    }
+    return logs.filter(
+      (l) => l.eventType !== 'REMOTE_CTRL' && l.eventType !== 'SCENE_RUN'
+    );
+  }, [logFilter, logs]);
+
   const handleUpdatePin = async () => {
     const parsed = pinSchema.safeParse(newPin);
     if (!parsed.success) {
@@ -73,6 +117,39 @@ export function SecurityScreen() {
       Alert.alert('Lỗi cập nhật PIN', extractApiErrorMessage(err));
     } finally {
       setPinSaving(false);
+    }
+  };
+
+  const handleCreateRule = async () => {
+    const numericVal = Number(newThreshold);
+    if (Number.isNaN(numericVal)) {
+      Alert.alert('Giá trị không hợp lệ', 'Vui lòng nhập ngưỡng bằng số');
+      return;
+    }
+
+    const validated = ruleThresholdSchema.safeParse({
+      metric: newMetric,
+      operator: newOperator,
+      thresholdValue: numericVal,
+      actionType: newAction,
+      isActive: true,
+    });
+    if (!validated.success) {
+      Alert.alert('Ngưỡng không hợp lệ', validated.error.issues[0]?.message);
+      return;
+    }
+
+    setCreatingRule(true);
+    try {
+      const created = await deviceRepository.createRule(deviceCode, validated.data);
+      setRules((prev) => [...prev, created]);
+      setRuleThresholds((prev) => ({ ...prev, [created.id]: String(created.thresholdValue) }));
+      setShowBuilder(false);
+      Alert.alert('Thành công', 'Đã thêm Automation Rule mới.');
+    } catch (err) {
+      Alert.alert('Lỗi tạo Rule', extractApiErrorMessage(err));
+    } finally {
+      setCreatingRule(false);
     }
   };
 
@@ -115,6 +192,15 @@ export function SecurityScreen() {
     }
   };
 
+  const handleDeleteRule = async (rule: AutomationRule) => {
+    try {
+      await deviceRepository.deleteRule(deviceCode, rule.id);
+      setRules((prev) => prev.filter((r) => r.id !== rule.id));
+    } catch (err) {
+      Alert.alert('Lỗi xóa Rule', extractApiErrorMessage(err));
+    }
+  };
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
       <View style={styles.card}>
@@ -145,11 +231,90 @@ export function SecurityScreen() {
 
       <View style={styles.card}>
         <View style={styles.headerRow}>
-          <Text style={styles.cardTitle}>Luật Tự động hóa (Automation Rules)</Text>
-          <TouchableOpacity onPress={() => void loadSecurityData()}>
-            <Text style={styles.refreshLink}>Làm mới</Text>
-          </TouchableOpacity>
+          <Text style={styles.cardTitle}>Luật Tự động hóa (Rules)</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.addRuleBtn}
+              onPress={() => setShowBuilder((prev) => !prev)}
+            >
+              <Text style={styles.addRuleText}>{showBuilder ? 'Đóng' : '+ Thêm Rule'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => void loadSecurityData()}>
+              <Text style={styles.refreshLink}>Làm mới</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
+        {showBuilder ? (
+          <View style={styles.builderBox}>
+            <Text style={styles.builderLabel}>1. Chọn chỉ số cảm biến</Text>
+            <View style={styles.chipRow}>
+              {METRICS.map((m) => (
+                <TouchableOpacity
+                  key={m.key}
+                  style={[styles.chip, newMetric === m.key && styles.chipActive]}
+                  onPress={() => {
+                    setNewMetric(m.key);
+                    setNewOperator(m.defaultOp);
+                    setNewThreshold(m.defaultThreshold);
+                  }}
+                >
+                  <Text style={[styles.chipText, newMetric === m.key && styles.chipTextActive]}>
+                    {m.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.builderLabel}>2. Điều kiện & Ngưỡng</Text>
+            <View style={styles.chipRow}>
+              {OPERATORS.map((op) => (
+                <TouchableOpacity
+                  key={op.key}
+                  style={[styles.chip, newOperator === op.key && styles.chipActive]}
+                  onPress={() => setNewOperator(op.key)}
+                >
+                  <Text style={[styles.chipText, newOperator === op.key && styles.chipTextActive]}>
+                    {op.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={[styles.thresholdInput, { marginTop: 8 }]}
+              value={newThreshold}
+              onChangeText={setNewThreshold}
+              keyboardType="numeric"
+              placeholder="Nhập giá trị ngưỡng"
+              placeholderTextColor={colors.textMuted}
+            />
+
+            <Text style={styles.builderLabel}>3. Hành động tự động</Text>
+            <View style={styles.chipRow}>
+              {ACTIONS.map((act) => (
+                <TouchableOpacity
+                  key={act.key}
+                  style={[styles.chip, newAction === act.key && styles.chipActive]}
+                  onPress={() => setNewAction(act.key)}
+                >
+                  <Text style={[styles.chipText, newAction === act.key && styles.chipTextActive]}>
+                    {act.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.createBtn}
+              onPress={() => void handleCreateRule()}
+              disabled={creatingRule}
+            >
+              <Text style={styles.createBtnText}>
+                {creatingRule ? 'Đang tạo...' : 'Lưu Automation Rule'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {loading && rules.length === 0 ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
@@ -185,6 +350,12 @@ export function SecurityScreen() {
                 >
                   <Text style={styles.saveSmallText}>Lưu ngưỡng</Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.deleteSmallBtn}
+                  onPress={() => void handleDeleteRule(rule)}
+                >
+                  <Text style={styles.deleteSmallText}>Xóa</Text>
+                </TouchableOpacity>
               </View>
             </View>
           ))
@@ -192,11 +363,31 @@ export function SecurityScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Nhật ký Ra vào & Cảnh báo</Text>
-        {logs.length === 0 ? (
-          <Text style={styles.emptyText}>Chưa có bản ghi nhật ký.</Text>
+        <Text style={styles.cardTitle}>Nhật ký Ra vào, Kịch bản & Cảnh báo</Text>
+        <View style={[styles.chipRow, { marginBottom: spacing.sm }]}>
+          {(
+            [
+              { key: 'ALL', label: 'Tất cả' },
+              { key: 'SECURITY', label: 'An ninh / Keypad' },
+              { key: 'CONTROL', label: 'Điều khiển & Scene' },
+            ] as { key: LogFilter; label: string }[]
+          ).map((f) => (
+            <TouchableOpacity
+              key={f.key}
+              style={[styles.chip, logFilter === f.key && styles.chipActive]}
+              onPress={() => setLogFilter(f.key)}
+            >
+              <Text style={[styles.chipText, logFilter === f.key && styles.chipTextActive]}>
+                {f.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {filteredLogs.length === 0 ? (
+          <Text style={styles.emptyText}>Chưa có bản ghi phù hợp.</Text>
         ) : (
-          logs.map((item) => (
+          filteredLogs.map((item) => (
             <TouchableOpacity
               key={item.id}
               style={styles.logItem}
@@ -247,8 +438,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 6,
   },
-  refreshLink: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  addRuleBtn: {
+    backgroundColor: colors.infoBg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  addRuleText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  refreshLink: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
   cardTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
   cardDesc: { fontSize: 12, color: colors.textSecondary, marginBottom: spacing.md },
   pinRow: { flexDirection: 'row', gap: 10 },
@@ -271,6 +473,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinBtnText: { color: colors.bg, fontWeight: '800', fontSize: 13 },
+  builderBox: {
+    backgroundColor: '#0D1526',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  builderLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  chipActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
+  chipText: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
+  chipTextActive: { color: colors.primary, fontWeight: '800' },
+  createBtn: {
+    marginTop: spacing.md,
+    backgroundColor: colors.primary,
+    borderRadius: radius.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  createBtnText: { color: colors.bg, fontWeight: '800', fontSize: 13 },
   ruleItem: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -301,6 +538,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveSmallText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  deleteSmallBtn: {
+    backgroundColor: colors.dangerBg,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  deleteSmallText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
   emptyText: { color: colors.textSecondary, fontSize: 13, paddingVertical: 12 },
   logItem: {
     borderTopWidth: 1,
