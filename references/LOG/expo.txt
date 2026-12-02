@@ -1,0 +1,58 @@
+http://localhost:3100/
+error	"Endpoint not found"
+
+export PATH="$HOME/.local/bin:$PATH"
+cd /home/debv/Documents/100_academy/acad_it_mobile2/acad_mobileII-final/server
+PORT=3100 npm run dev
+
+> smarthome-iot-server@1.0.0 dev
+> tsx watch src/index.ts
+
+[FIREBASE] Admin SDK initialized
+[PUSH] BullMQ worker started
+[SERVER] Listening on http://localhost:3100
+[SWAGGER] Docs at http://localhost:3100/api-docs
+[REDIS] Connected
+[MQTT] Connected to mqtts://yfdc22a2.ala.asia-southeast1.emqxsl.com:8883
+[MQTT] Subscribed to device topics (QoS 1)
+GET / 404 3.842 ms - 30
+GET /favicon.ico 404 0.593 ms - 30
+GET /api-docs 301 2.623 ms - 158
+GET /api-docs/ 200 1.268 ms - 3106
+GET /api-docs/swagger-ui-init.js 200 0.438 ms - 13923
+GET /api-docs/swagger-ui.css 200 4.757 ms - 205828
+GET /api-docs/swagger-ui-standalone-preset.js 200 5.800 ms - 267767
+GET /api-docs/swagger-ui-bundle.js 200 5.297 ms - 1806268
+GET /api-docs/favicon-16x16.png 200 1.086 ms - 665
+
+
+export PATH="$HOME/.local/bin:$PATH"
+cd /home/debv/Documents/100_academy/acad_it_mobile2/acad_mobileII-final/mobile
+npx expo start --web
+Starting project at /home/debv/Documents/100_academy/acad_it_mobile2/acad_mobileII-final/mobile
+Starting Metro Bundler
+
+› Metro waiting on exp://192.168.30.54:8081
+› Scan the QR code above with Expo Go (Android) or the Camera app (iOS)
+
+› Web is waiting on http://localhost:8081
+
+› Using Expo Go
+› Press s │ switch to development build
+
+› Press a │ open Android
+› Press w │ open web
+
+› Press j │ open debugger
+› Press r │ reload app
+› Press m │ toggle menu
+› shift+m │ more tools
+› Press o │ open project code in your editor
+
+› Press ? │ show all commands
+
+Logs for your project will appear below. Press Ctrl+C to exit.
+Web Bundled 7918ms index.ts (746 modules)
+
+
+Không thể kết nối tới API Server (kiểm tra mạng hoặc URL)

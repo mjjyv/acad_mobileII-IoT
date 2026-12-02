@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { API_PRESETS } from '@/core/config/env';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { brokerConfigSchema, loginSchema } from '@/core/utils/validators';
 import { useAuthStore } from './useAuthStore';
@@ -26,6 +27,13 @@ export function LoginScreen() {
   const [mqttPassInput, setMqttPassInput] = useState(mqttPass);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setApiInput(apiBaseUrl);
+    setWsInput(mqttWsUrl);
+    setMqttUserInput(mqttUser);
+    setMqttPassInput(mqttPass);
+  }, [apiBaseUrl, mqttWsUrl, mqttUser, mqttPass]);
 
   const handleSubmit = async () => {
     clearError();
@@ -116,6 +124,42 @@ export function LoginScreen() {
 
           {showAdvanced ? (
             <View style={styles.advancedBox}>
+              <Text style={styles.label}>Chọn nhanh Backend API</Text>
+              <View style={styles.presetRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.presetChip,
+                    apiInput === API_PRESETS.local && styles.presetChipActive,
+                  ]}
+                  onPress={() => setApiInput(API_PRESETS.local)}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      apiInput === API_PRESETS.local && styles.presetTextActive,
+                    ]}
+                  >
+                    Local (:3100)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.presetChip,
+                    apiInput === API_PRESETS.render && styles.presetChipActive,
+                  ]}
+                  onPress={() => setApiInput(API_PRESETS.render)}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      apiInput === API_PRESETS.render && styles.presetTextActive,
+                    ]}
+                  >
+                    Render Cloud
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <Text style={styles.label}>Backend REST Base URL</Text>
               <TextInput
                 style={styles.input}
@@ -165,6 +209,8 @@ export function LoginScreen() {
               <Text style={styles.buttonText}>Đăng nhập & Kết nối IoT</Text>
             )}
           </TouchableOpacity>
+
+          <Text style={styles.apiPreview}>API đang gọi: {apiInput}</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -238,4 +284,35 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: colors.bg, fontSize: 15, fontWeight: '800' },
+  apiPreview: {
+    marginTop: spacing.sm,
+    fontSize: 11,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 4,
+  },
+  presetChip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  presetChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.infoBg,
+  },
+  presetText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  presetTextActive: {
+    color: colors.primary,
+  },
 });

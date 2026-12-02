@@ -23,7 +23,8 @@
         {
           "color": "#38BDF8"
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }

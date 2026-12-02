@@ -97,3 +97,15 @@
 5. **Tiêu chí nghiệm thu:** `NODE_ENV=production npm install && npm run build && npm run typecheck` trong `server/` pass mã `0`; `npx tsc --noEmit` trong `mobile/` pass mã `0`; đẩy lên `origin/main` để Render tự động re-deploy.
 - **Gatekeeper Check:** **PASS**.
 - **Outcome:** Đã sửa `server/package.json` và xác minh build `NODE_ENV=production` pass 100%; dựng hoàn chỉnh `mobile/` Expo React Native TypeScript pass `tsc --noEmit` (0 lỗi); cập nhật tài liệu, bộ nhớ agent và push lên GitHub.
+
+
+---
+
+### [TRACE-10] 2026-12-02 — Khắc phục Expo Web (`expo.txt`), phân tích `deploy-1998510.txt` & Kiểm thử toàn bộ Endpoint
+1. **Mục tiêu gốc:** *"Nhận diện `references/LOG/expo.txt` và `references/LOG/deploy-1998510.txt`, khắc phục vấn đề. Hãy kiểm thử mọi endpoint. Khả năng `http://localhost:10000` đang chạy dự án khác."*
+2. **Đặc tả chuẩn hóa:** (a) Thêm `GET /` vào `server/src/routes/health.routes.ts` tránh `404` tại root URL; (b) Mặc định `apiBaseUrl` của Expo Web (`Platform.OS === 'web'`) trỏ `http://localhost:3100/api/v1` và thêm nút chọn nhanh `Local (:3100)` / `Render Cloud` trên `LoginScreen`; (c) Chạy kiểm thử đầy đủ mọi endpoint trên `http://localhost:3100` (tránh cổng `3000`/`10000` đang bị dịch vụ khác chiếm).
+3. **Phân hệ chịu tác động:** `server/src/routes/health.routes.ts`, `mobile/src/core/config/env.ts`, `mobile/src/features/auth/LoginScreen.tsx`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Không lộ secret/`.env`, không sửa tài liệu đóng băng trong `references/`.
+5. **Tiêu chí nghiệm thu:** `server` typecheck/build exit 0; `mobile` `tsc --noEmit` exit 0; 19/19 ca kiểm thử HTTP trên `:3100` PASS; push lên `origin/main`.
+- **Gatekeeper Check:** **PASS**. Phát hiện `deploy-1998510.txt#L2` thực chất là log Render build commit cũ `4089fdc`, chưa phải `1998510`.
+- **Outcome:** Đã thêm `GET /`, sửa Expo Web URL mặc định + preset chips, kiểm thử pass 19/19 ca trên `:3100`, cập nhật `PROMPT_TRACE.md` và đẩy lên GitHub.
