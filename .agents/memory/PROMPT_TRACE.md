@@ -57,4 +57,13 @@
   - Phát hiện HiveMQ Cloud Serverless Free đã ngừng cấp mới (`app.hivemq.com` chỉ còn Docker self-managed Lab hoặc Starter `$249/mo`), xác nhận chuyển sang **EMQX Cloud Serverless** (`Spend Limit: $0.00`, `yfdc22a2.ala.asia-southeast1.emqxsl.com:8883` & `:8084`).
   - Phát hiện `EMQX Authorization` mặc định bật `Blacklist mode` (cho phép mọi request chưa có rule), cần hướng dẫn tạo rule `Allow` theo Username kèm rule `Deny` fallback `smarthome/#`.
   - Phát hiện nguyên nhân `E (9802) task_wdt: IDLE0 (CPU 0)` trong `log-run-wokwi-01.md`: phép toán TLS handshake `mbedTLS` trên Wokwi WebAssembly chiếm Core 0 quá 5s khiến TWDT panic.
-- **Outcome:** Đã fix `esp_task_wdt` 30s (`idle_core_mask = 0`) + `setHandshakeTimeout(30)` + `lastError` trong `firmware/sketch.ino`, đồng bộ `docs/` (`v2.2`), `README.md`, `GUIDE.v2.md`, `.env.example`, `.agents/memory/*` sang EMQX Cloud Serverless và push lên GitHub.
+- **Outcome:** Đã fix `esp_task_wdt` 30s (`idle_core_mask = 0`) + `setHandshakeTimeout(30)` + `lastError` trong `firmware/sketch.ino`, đồng bộ `docs/` (`v2.2`), `README.md`, `GUIDE.v2.md`, `.env.example`, `.agents/memory/*` sang EMQX Cloud Serverless và push lên GitHub (`3757243`).
+
+---
+
+## [TRACE-06] 2026-12-02 — Xác nhận Wokwi Thông Luồng & Triển khai Bước 1 (Kiểm chứng Broker + Chuẩn bị Dịch vụ Cloud)
+- **Raw Prompt:** *"Phân tích log-run-wokwi-01.md và tham khảo GUIDE.v2.md rồi cho tôi biết hướng triển khai. ... Triển khai Bước 1, hướng dẫn và nhắc tôi những thông tin cần cung cấp thủ công."*
+- **Formatted Spec:**
+  - *Mục tiêu:* Xác nhận Wokwi đạt kết nối MQTTS `:8883` ổn định qua `log-run-wokwi-01.md`; tạo script kiểm thử Broker EMQX (`server/scripts/test-emqx-broker.sh`) dùng `mosquitto-clients` sẵn có trên Debian 13; kiểm chứng kết nối TLS & từ chối ẩn danh; lập danh sách hướng dẫn lấy thông số thủ công cho `Neon`, `Upstash`, `Firebase` và `Wokwi Public Link`.
+  - *Ràng buộc:* Không lưu mật khẩu thật vào script hoặc Git; tạo `server/README.md` và cập nhật trạng thái Phase 1 vào `PROJECT_CORE.md`.
+- **Outcome:** Đã xác minh EMQX TLS `:8883` từ chối ẩn danh (`CONNACK 4`) ngay trên máy Debian 13; hoàn thiện `server/scripts/test-emqx-broker.sh`, `server/README.md`, cập nhật bộ nhớ Agent và đẩy lên GitHub.

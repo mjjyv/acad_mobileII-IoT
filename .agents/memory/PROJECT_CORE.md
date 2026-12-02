@@ -1,6 +1,6 @@
 # PROJECT_CORE — Nhận thức Cốt lõi Dự án (Living Core Awareness)
 
-> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0 & Phase 1 hoàn tất (đã fix `task_wdt` TLS Wokwi & chốt EMQX Cloud Serverless `yfdc22a2`); chờ tạo 3 tài khoản + ACL trên EMQX Cloud để thông luồng Wokwi và bước sang **Phase 2 (`server/`)**.
+> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0 & Phase 1 đã kiểm chứng chạy thực tế thành công trên Wokwi + EMQX Cloud (`yfdc22a2`); đang hoàn tất Bước 1 chuẩn bị dữ liệu Cloud (`Neon`, `Upstash`, `Firebase`, log Broker) để triển khai **Phase 2 (`server/`)**.
 
 ---
 
@@ -56,7 +56,7 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HT
 | Phase | Phạm vi | Trạng thái | Ghi chú |
 | :---: | :--- | :---: | :--- |
 | **Phase 0** | Monorepo Scaffolding (`.gitignore`, `.env.example`, `docker-compose.yml`, thư mục gốc) | **Hoàn tất** | Đã cập nhật địa chỉ EMQX Cloud Serverless. |
-| **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Hoàn tất (TLS + WDT Fixed)** | Đã fix lỗi `task_wdt` (`IDLE0`) khi bắt tay TLS trên Wokwi. Chờ tạo user `esp32_sh_01` trên EMQX Cloud & dán `MQTT_PASS` thật lên Wokwi Web. |
-| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Chờ triển khai** | Phụ thuộc Credentials EMQX Cloud, DB Neon/Supabase, Upstash Redis, Firebase Admin. |
+| **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Đã xác minh chạy thực tế** | `log-run-wokwi-01.md` xác nhận kết nối TLS `:8883` EMQX Cloud & publish Telemetry ổn định. Chỉ cần Save Public Link trên Wokwi Web. |
+| **Phase 2** | Server & Backend (`server/`: Prisma 6 bảng, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Đang ở Bước 1 (Chuẩn bị Cloud)** | Đã có `mosquitto-clients` + script `server/scripts/test-emqx-broker.sh`. Chờ hoàn tất test Broker + tạo Neon, Upstash, Firebase. |
 | **Phase 3** | Mobile App (`mobile/`: React Native TypeScript, Clean Arch + MVVM, WSS `:8084`, FCM + Notifee) | **Chờ triển khai** | Có thể phát triển song song ngay khi tạo xong user `homeowner_01` trên EMQX Cloud. |
 | **Phase 4–5** | Tài liệu, Slide, Video & Kiểm thử E2E (`TC-01..TC-08`) | **Tài liệu `/docs` đã đồng bộ v2.2** | Cần cập nhật 06 URL Public sau khi hoàn tất code & deploy. |
