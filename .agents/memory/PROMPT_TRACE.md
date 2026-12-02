@@ -133,3 +133,15 @@
 5. **Tiêu chí nghiệm thu:** `server` `typecheck && build` + test live các endpoint mới pass; `mobile` `tsc --noEmit` 0 lỗi; đồng bộ Code-Doc Parity và push lên `origin/main`.
 - **Gatekeeper Check:** **PASS** (chặn 3D WebGL rủi ro, thay bằng 2.5D Isometric SVG mượt 60fps).
 - **Outcome:** Đã hoàn tất 100% Backend + Frontend nâng cấp, kiểm chứng toàn bộ endpoint mới (`Scene INVALID -> 400`, `HOME/AWAY -> 200`, `Create/Delete Rule -> 201/200`) và `mobile tsc --noEmit` (0 lỗi), đồng bộ tài liệu và push lên GitHub.
+
+
+---
+
+### [TRACE-13] 2026-12-02 — Kiểm thử Trực tiếp Web (`http://localhost:8081/`), Vá lỗi Console Web & Lập Hướng dẫn 6 Nhóm Chức năng
+1. **Mục tiêu gốc:** *"Truy cập http://localhost:8081/ và test hành vi, giao diện của dự án, chụp lại nếu cần. Ghi chú lại: Phân tích xem từng chức năng trong 6 nhóm có tồn tại hay không (minh chứng) và hướng dẫn sử dụng. Tham khảo `references/UPDATE/acad_mobileII-final-project-functions.md`."*
+2. **Đặc tả chuẩn hóa:** Chạy kiểm thử toàn bộ UI/hành vi trên `http://localhost:8081/`, vá lỗi runtime `ExpoNotifications.getLastNotificationResponseAsync` trên Web và thiếu `tabBarIcon` trong `AppNavigator.tsx`, kiểm thử lại sạch console error, đồng thời lập bảng minh chứng + hướng dẫn sử dụng chi tiết cho toàn bộ 6 nhóm chức năng.
+3. **Phân hệ chịu tác động:** `mobile/src/core/services/pushNotificationService.ts`, `mobile/src/navigation/AppNavigator.tsx`, `docs/06-testing-handover.md`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Không lộ bí mật/mật khẩu thật, chỉ báo cáo đúng kết quả kiểm chứng trực tiếp trên trình duyệt.
+5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` exit 0; trình duyệt test `http://localhost:8081/` sạch lỗi console, hiển thị 4 tab icon + `CONNECTED`/`ONLINE`, nút `Gửi thử Notification Cảnh báo` điều hướng tới `AlertDetail` trên Web; push lên `origin/main`.
+- **Gatekeeper Check:** **PASS**.
+- **Outcome:** Đã kiểm thử toàn bộ 4 tab + màn `AlertDetail`, vá sạch lỗi Web console và bổ sung icon tab, xác nhận `EMQX Broker WSS: CONNECTED` & `ESP32_SH_01: ONLINE (LWT)`, cập nhật `docs/06-testing-handover.md` và đẩy lên GitHub.

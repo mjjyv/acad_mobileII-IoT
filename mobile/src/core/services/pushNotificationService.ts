@@ -6,13 +6,15 @@ import { navigateToAlertDetail } from '../../navigation/navigationRef';
 
 export const CRITICAL_CHANNEL_ID = 'smarthome_critical_alerts';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+}
 
 export interface PushListenersCleanup {
   remove: () => void;
@@ -52,6 +54,8 @@ export async function configureAndroidNotificationChannel(): Promise<void> {
 }
 
 export async function registerDevicePushToken(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+
   try {
     await configureAndroidNotificationChannel();
 
@@ -104,6 +108,10 @@ export async function unregisterDevicePushToken(token: string | null): Promise<v
 export function setupThreeStatePushListeners(
   onForegroundAlert?: (title: string, body: string) => void
 ): PushListenersCleanup {
+  if (Platform.OS === 'web') {
+    return { remove: () => {} };
+  }
+
   // 1. Foreground: app đang mở
   const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
     const title = notification.request.content.title || 'Cảnh báo SmartHome';
@@ -143,6 +151,17 @@ export function setupThreeStatePushListeners(
 }
 
 export async function triggerLocalTestAlert(deviceCode: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    navigateToAlertDetail({
+      alertType: 'INTRUSION_DETECTED',
+      severity: 'CRITICAL',
+      message: 'Cảnh báo thử nghiệm Push Notification + Deep Link (Web Preview).',
+      deviceCode,
+      createdAt: new Date().toISOString(),
+    });
+    return;
+  }
+
   await configureAndroidNotificationChannel();
   await Notifications.scheduleNotificationAsync({
     content: {

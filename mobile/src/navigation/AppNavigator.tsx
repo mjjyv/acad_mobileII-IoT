@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -57,10 +57,46 @@ function MainTabs() {
         tabBarInactiveTintColor: colors.textSecondary,
       }}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Giám sát' }} />
-      <Tab.Screen name="Charts" component={SensorChartScreen} options={{ title: 'Biểu đồ' }} />
-      <Tab.Screen name="Security" component={SecurityScreen} options={{ title: 'An ninh' }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Cài đặt' }} />
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        options={{
+          title: 'Giám sát',
+          tabBarIcon: ({ focused }) => (
+            <Text style={{ fontSize: 16, opacity: focused ? 1 : 0.65 }}>🏠</Text>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Charts"
+        component={SensorChartScreen}
+        options={{
+          title: 'Biểu đồ',
+          tabBarIcon: ({ focused }) => (
+            <Text style={{ fontSize: 16, opacity: focused ? 1 : 0.65 }}>📈</Text>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Security"
+        component={SecurityScreen}
+        options={{
+          title: 'An ninh',
+          tabBarIcon: ({ focused }) => (
+            <Text style={{ fontSize: 16, opacity: focused ? 1 : 0.65 }}>🛡️</Text>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          title: 'Cài đặt',
+          tabBarIcon: ({ focused }) => (
+            <Text style={{ fontSize: 16, opacity: focused ? 1 : 0.65 }}>⚙️</Text>
+          ),
+        }}
+      />
     </Tab.Navigator>
   );
 }
