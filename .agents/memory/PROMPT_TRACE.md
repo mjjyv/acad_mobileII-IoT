@@ -145,3 +145,15 @@
 5. **Tiêu chí nghiệm thu:** `cd mobile && npx tsc --noEmit` exit 0; trình duyệt test `http://localhost:8081/` sạch lỗi console, hiển thị 4 tab icon + `CONNECTED`/`ONLINE`, nút `Gửi thử Notification Cảnh báo` điều hướng tới `AlertDetail` trên Web; push lên `origin/main`.
 - **Gatekeeper Check:** **PASS**.
 - **Outcome:** Đã kiểm thử toàn bộ 4 tab + màn `AlertDetail`, vá sạch lỗi Web console và bổ sung icon tab, xác nhận `EMQX Broker WSS: CONNECTED` & `ESP32_SH_01: ONLINE (LWT)`, cập nhật `docs/06-testing-handover.md` và đẩy lên GitHub.
+
+
+---
+
+### [TRACE-14] 2026-12-02 — Lưu trữ Tham khảo Lab 3 (`lab3-mobile-v1`) & Lập Kế hoạch Triển khai Lại theo 6 Nhóm Chức năng
+1. **Mục tiêu gốc:** *"Lưu trữ lại mã nguồn Phase 3 (Lab 3 - có thể lưu trữ nhiều hơn nếu cần, làm tài liệu tham khảo): Lên kế hoạch triển khai lại Lab 3 (chia thành các phase chính dựa vào các 6 nhóm chức năng). Sau mỗi phase thì hãy tổng kết và hướng dẫn sử dụng."*
+2. **Đặc tả chuẩn hóa:** Sao lưu toàn bộ 31 tệp mã nguồn sạch của `mobile/` (loại trừ `node_modules`, `.expo`, `.env`, `google-services.json`, `package-lock.json`) vào `references/templates/lab3-mobile-v1/mobile/` kèm tài liệu hợp đồng `CONTRACTS_REF.md` (tóm tắt Lab 1 GPIO/MQTT + Lab 2 REST API); lập kế hoạch triển khai lại Lab 3 gồm 5 Phase bám sát 6 nhóm chức năng tại `references/updates/2026-12-02-lab3-rebuild-6-groups-plan.md`, quy định rõ Tổng kết + Hướng dẫn sử dụng sau từng Phase.
+3. **Phân hệ chịu tác động:** `references/templates/lab3-mobile-v1/*`, `references/updates/2026-12-02-lab3-rebuild-6-groups-plan.md`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Không đụng các tệp gốc đã đóng băng trong `references/`, không sao lưu bí mật thật (`.env`, `google-services.json`), giữ cố định các giới hạn khả thi từ `AGENTS.md`.
+5. **Tiêu chí nghiệm thu:** Bản lưu trữ sạch 0 secret trong `references/templates/lab3-mobile-v1/`, kế hoạch 5 Phase phân tách rõ theo 6 nhóm chức năng sẵn sàng xin duyệt trước khi tái cấu trúc `mobile/`, đã push lên `origin/main`.
+- **Gatekeeper Check:** **PASS** (đặt câu hỏi chốt 2 quyết định kiến trúc trước khi sửa lại `mobile/`).
+- **Outcome:** Đã lưu trữ hoàn chỉnh `lab3-mobile-v1`, lập kế hoạch `2026-12-02-lab3-rebuild-6-groups-plan.md` và push lên GitHub.

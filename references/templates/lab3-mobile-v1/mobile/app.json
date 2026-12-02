@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "SmartHome IoT",
+    "slug": "smarthome-iot-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "smarthomeiot",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.acadmobile.smarthomeiot"
+    },
+    "android": {
+      "package": "com.acadmobile.smarthomeiot",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1120"
+      }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#38BDF8"
+        }
+      ],
+      "expo-asset"
+    ]
+  }
+}
