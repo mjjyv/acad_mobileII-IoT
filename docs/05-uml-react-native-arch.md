@@ -148,11 +148,11 @@ mobile/
     │   ├── auth/                    # Đăng nhập JWT & Cấu hình thông số Broker
     │   ├── dashboard/               # Giám sát cảm biến Real-time, Biểu đồ lịch sử & Điều khiển Relay/Armed
     │   │   ├── data/                # DeviceApiDataSource, TelemetryDto, DeviceRepositoryImpl
-    │   │   ├── domain/              # Entities (assessGasPpm, assessPm25, assessUpsVoltage...), Rule metadata
+    │   │   ├── domain/              # Entities, Rule metadata, sensorSimulator.ts (Random Walk + Random Spikes)
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardStore.ts (Zustand kết hợp MQTT stream + Rules CRUD)
-    │   │       ├── screens/         # DashboardScreen.tsx (Nhóm 3 & 5), SensorChartScreen.tsx (6 kênh SVG)
-    │   │       └── components/      # ConnectionBanner.tsx, SafetyAlertBanner.tsx, SensorCard.tsx *(Phase 3 bổ sung SmartHomeVisualCard, SmartScenesCard, Lighting/Shade)*
+    │   │       ├── viewmodels/      # useDashboardStore.ts (MQTT live + liveHistory 30 nhịp + Simulation AUTO/LIVE/SIM + Rules CRUD)
+    │   │       ├── screens/         # DashboardScreen.tsx (width 90%, chia 6/4 phân nền vùng), SensorChartScreen.tsx (7 kênh SVG + luồng trực tiếp/PostgreSQL)
+    │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx *(Phase 3 bổ sung SmartHomeVisualCard, SmartScenesCard, Lighting/Shade)*
     │   │
     │   └── security/                # Luật tự động hóa (Phase 1), Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo (Phase 2)
     │       ├── data/

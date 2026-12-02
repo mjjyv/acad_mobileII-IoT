@@ -1,5 +1,13 @@
-import React, { useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import {
@@ -15,20 +23,30 @@ import {
   assessSoilMoisture,
   assessTemperature,
   assessUpsVoltage,
+  type ChartMetricKey,
 } from '../../domain/entities';
 import { formatRuleSummary } from '../../domain/ruleMeta';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { SafetyAlertBanner } from '../components/SafetyAlertBanner';
 import { SensorCard } from '../components/SensorCard';
+import { SimulationControlBar } from '../components/SimulationControlBar';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
 export function DashboardScreen() {
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideSplit = windowWidth >= 900;
+
   const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
   const {
     mqttStatus,
     mqttError,
     device,
     telemetry,
+    liveHistory,
+    dataSourceMode,
+    telemetrySource,
+    autoSpikesEnabled,
+    activeSpike,
     recentAlerts,
     rules,
     isFetchingLatest,
@@ -36,7 +54,12 @@ export function DashboardScreen() {
     initRealtime,
     refreshLatest,
     fetchRules,
+    setDataSourceMode,
+    setAutoSpikesEnabled,
+    triggerManualSpike,
   } = useDashboardStore();
+
+  const [hoveredZone, setHoveredZone] = useState<'climate' | 'safety' | null>(null);
 
   const handleReconnect = () => {
     void initRealtime({
@@ -57,6 +80,13 @@ export function DashboardScreen() {
 
   const handleRefresh = () => {
     void Promise.all([refreshLatest(deviceCode), fetchRules(deviceCode)]);
+  };
+
+  const getSeries = (metric: ChartMetricKey): number[] => {
+    if (liveHistory.length > 0) {
+      return liveHistory.map((pt) => pt[metric]);
+    }
+    return telemetry ? [telemetry[metric]] : [];
   };
 
   const activeRules = rules.filter((r) => r.isActive);
@@ -83,8 +113,8 @@ export function DashboardScreen() {
         </Text>
         <Text style={styles.pageTitle}>Giám sát Khí hậu & An toàn Môi trường</Text>
         <Text style={styles.pageLead}>
-          Theo dõi trực tiếp 7 kênh cảm biến từ ESP32 Wokwi qua EMQX WSS, phân tích biểu đồ lịch
-          sử và thực thi luật tự động hóa theo ngưỡng an toàn.
+          Rê chuột lên từng thẻ cảm biến để xem trước sơ đồ biến thiên theo thời gian thực, hoặc chạm
+          vào thẻ để mở biểu đồ chi tiết 30 mẫu.
         </Text>
       </View>
 
@@ -95,6 +125,16 @@ export function DashboardScreen() {
         deviceOnline={device.isOnline}
         onReconnect={handleReconnect}
         onOpenSettings={navigateToSettings}
+      />
+
+      <SimulationControlBar
+        dataSourceMode={dataSourceMode}
+        telemetrySource={telemetrySource}
+        autoSpikesEnabled={autoSpikesEnabled}
+        activeSpike={activeSpike}
+        onChangeMode={setDataSourceMode}
+        onToggleAutoSpikes={() => setAutoSpikesEnabled(!autoSpikesEnabled)}
+        onTriggerSpike={() => triggerManualSpike()}
       />
 
       {apiError ? (
@@ -112,7 +152,7 @@ export function DashboardScreen() {
       {latestAlert ? (
         <View style={styles.liveAlertStrip}>
           <Text style={styles.liveAlertTitle}>
-            Sự kiện MQTT mới ({latestAlert.alertType} ·{' '}
+            Sự kiện gần nhất ({latestAlert.alertType} ·{' '}
             {new Date(latestAlert.createdAt).toLocaleTimeString()})
           </Text>
           <Text style={styles.liveAlertBody}>{latestAlert.message}</Text>
@@ -123,182 +163,247 @@ export function DashboardScreen() {
         <View style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>Chưa nhận được gói cảm biến từ ESP32</Text>
           <Text style={styles.emptyText}>
-            Hãy kiểm tra Backend API hoặc mở mô phỏng Wokwi để thiết bị gửi bản tin telemetry mỗi 5
-            giây.
+            Bạn có thể bật chế độ Mô phỏng phía trên hoặc chạy mô phỏng Wokwi để xem dữ liệu
+            real-time.
           </Text>
         </View>
       ) : (
-        <>
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}>
-                <Text style={styles.sectionTitle}>Khí hậu & Tưới tiêu tự động (Nhóm 3)</Text>
-                <Text style={styles.sectionSub}>
-                  Chạm vào từng chỉ số để xem biểu đồ biến thiên lịch sử.
-                </Text>
+        <View style={isWideSplit ? styles.splitRow : styles.splitCol}>
+          {/* Cột Trái 60% (6/10): Nhóm 3 — Khí hậu & Tưới tiêu tự động */}
+          <View
+            style={[
+              styles.colClimate,
+              isWideSplit && styles.colSix,
+              hoveredZone === 'climate' && styles.colElevatedZ,
+            ]}
+          >
+            <View style={styles.climateZone}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleWrap}>
+                  <Text style={styles.sectionTitle}>Khí hậu & Tưới tiêu tự động (Nhóm 3)</Text>
+                  <Text style={styles.sectionSub}>
+                    Không gian xanh dịu theo dõi nhiệt độ, độ ẩm không khí và độ ẩm đất. Rê chuột
+                    để xem trước biểu đồ xu hướng.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.sectionLinkBtn}
+                  onPress={() => navigateToCharts('temperature')}
+                >
+                  <Text style={styles.sectionLinkText}>Biểu đồ ›</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                style={styles.sectionLinkBtn}
-                onPress={() => navigateToCharts('temperature')}
-              >
-                <Text style={styles.sectionLinkText}>Biểu đồ ›</Text>
-              </TouchableOpacity>
-            </View>
 
-            <View style={styles.grid}>
-              <SensorCard
-                label="Nhiệt độ"
-                hardwareTag="DHT22"
-                valueText={telemetry.temperature.toFixed(1)}
-                unit="°C"
-                assessment={assessTemperature(telemetry.temperature)}
-                onPressChart={() => navigateToCharts('temperature')}
-              />
-              <SensorCard
-                label="Độ ẩm"
-                hardwareTag="DHT22"
-                valueText={telemetry.humidity.toFixed(0)}
-                unit="%"
-                assessment={assessHumidity(telemetry.humidity)}
-                onPressChart={() => navigateToCharts('humidity')}
-              />
-              <SensorCard
-                label="Độ ẩm đất"
-                hardwareTag="GPIO 34"
-                valueText={String(telemetry.soilMoisture)}
-                unit="%"
-                assessment={assessSoilMoisture(telemetry.soilMoisture)}
-                onPressChart={() => navigateToCharts('soilMoisture')}
-              />
-            </View>
-
-            <View style={styles.inlineStatusCard}>
-              <View style={styles.inlineStatusLeft}>
-                <Text style={styles.inlineStatusLabel}>Relay tải / Bơm tưới (GPIO 23)</Text>
-                <Text style={styles.inlineStatusHint}>
-                  Tự động bật khi độ ẩm đất {'< 30%'} và tắt khi đạt {'≥ 45%'}
-                </Text>
+              <View style={[styles.grid, hoveredZone === 'climate' && styles.gridElevatedZ]}>
+                <SensorCard
+                  label="Nhiệt độ"
+                  hardwareTag="DHT22"
+                  valueText={telemetry.temperature.toFixed(1)}
+                  unit="°C"
+                  decimals={1}
+                  assessment={assessTemperature(telemetry.temperature)}
+                  historyValues={getSeries('temperature')}
+                  thresholdValue={38}
+                  previewPlacement="below"
+                  previewAlign="left"
+                  onHoverChange={(h) => setHoveredZone(h ? 'climate' : null)}
+                  onPressChart={() => navigateToCharts('temperature')}
+                />
+                <SensorCard
+                  label="Độ ẩm"
+                  hardwareTag="DHT22"
+                  valueText={telemetry.humidity.toFixed(0)}
+                  unit="%"
+                  decimals={0}
+                  assessment={assessHumidity(telemetry.humidity)}
+                  historyValues={getSeries('humidity')}
+                  previewPlacement="below"
+                  previewAlign="right"
+                  onHoverChange={(h) => setHoveredZone(h ? 'climate' : null)}
+                  onPressChart={() => navigateToCharts('humidity')}
+                />
+                <SensorCard
+                  label="Độ ẩm đất"
+                  hardwareTag="GPIO 34"
+                  valueText={String(telemetry.soilMoisture)}
+                  unit="%"
+                  decimals={0}
+                  assessment={assessSoilMoisture(telemetry.soilMoisture)}
+                  historyValues={getSeries('soilMoisture')}
+                  thresholdValue={30}
+                  previewPlacement="above"
+                  previewAlign="left"
+                  onHoverChange={(h) => setHoveredZone(h ? 'climate' : null)}
+                  onPressChart={() => navigateToCharts('soilMoisture')}
+                />
               </View>
-              <Text
-                style={[
-                  styles.inlineStatusValue,
-                  device.relayState && { color: colors.success },
-                ]}
-              >
-                {device.relayState ? 'Đang bật' : 'Đang tắt'}
-              </Text>
-            </View>
-          </View>
 
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}>
-                <Text style={styles.sectionTitle}>Cảm biến An toàn Môi trường (Nhóm 5)</Text>
-                <Text style={styles.sectionSub}>
-                  Giám sát khí Gas/Khói MQ2, bụi mịn PM2.5, nguồn UPS và radar vật cản.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.sectionLinkBtn}
-                onPress={() => navigateToCharts('gasPpm')}
-              >
-                <Text style={styles.sectionLinkText}>Lịch sử Gas ›</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.grid}>
-              <SensorCard
-                label="Gas / Khói"
-                hardwareTag="MQ2 · VP"
-                valueText={String(telemetry.gasPpm)}
-                unit="ppm"
-                assessment={assessGasPpm(telemetry.gasPpm)}
-                onPressChart={() => navigateToCharts('gasPpm')}
-              />
-              <SensorCard
-                label="Bụi PM2.5"
-                hardwareTag="GPIO 35"
-                valueText={String(telemetry.pm25)}
-                unit="µg/m³"
-                assessment={assessPm25(telemetry.pm25)}
-                onPressChart={() => navigateToCharts('pm25')}
-              />
-              <SensorCard
-                label="Nguồn UPS"
-                hardwareTag="GPIO 32"
-                valueText={telemetry.upsVoltage.toFixed(2)}
-                unit="V"
-                assessment={assessUpsVoltage(telemetry.upsVoltage)}
-                onPressChart={() => navigateToCharts('upsVoltage')}
-              />
-              <SensorCard
-                label="Vật cản"
-                hardwareTag="HC-SR04"
-                valueText={telemetry.distanceCm.toFixed(0)}
-                unit="cm"
-                assessment={assessDistance(telemetry.distanceCm)}
-              />
-            </View>
-          </View>
-        </>
-      )}
-
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionTitleWrap}>
-            <Text style={styles.sectionTitle}>
-              Luật tự động hóa ({activeRules.length}/{rules.length} đang bật)
-            </Text>
-            <Text style={styles.sectionSub}>
-              Đánh giá real-time trên Server Worker và gửi Push khi vi phạm ngưỡng.
-            </Text>
-          </View>
-          <TouchableOpacity style={styles.sectionLinkBtn} onPress={navigateToSecurity}>
-            <Text style={styles.sectionLinkText}>Tùy chỉnh ›</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.listCard}>
-          {rules.length === 0 ? (
-            <View style={[styles.ruleRow, styles.rowLast]}>
-              <Text style={styles.ruleEmptyText}>
-                Chưa tải được luật tự động hóa. Chạm "Tùy chỉnh" để kiểm tra hoặc tạo mới.
-              </Text>
-            </View>
-          ) : (
-            rules.slice(0, 5).map((rule, idx) => (
-              <View
-                key={rule.id}
-                style={[styles.ruleRow, idx === Math.min(rules.length, 5) - 1 && styles.rowLast]}
-              >
-                <Text style={styles.ruleSummaryText} numberOfLines={2}>
-                  {formatRuleSummary(rule)}
-                </Text>
+              <View style={styles.inlineStatusCard}>
+                <View style={styles.inlineStatusLeft}>
+                  <Text style={styles.inlineStatusLabel}>Relay tải / Bơm tưới (GPIO 23)</Text>
+                  <Text style={styles.inlineStatusHint}>
+                    Tự động bật khi độ ẩm đất {'< 30%'} và tắt khi đạt {'≥ 45%'}
+                  </Text>
+                </View>
                 <Text
                   style={[
-                    styles.ruleStateText,
-                    { color: rule.isActive ? colors.success : colors.textMuted },
+                    styles.inlineStatusValue,
+                    device.relayState && { color: colors.success },
                   ]}
                 >
-                  {rule.isActive ? 'Bật' : 'Tắt'}
+                  {device.relayState ? 'Đang bật' : 'Đang tắt'}
                 </Text>
               </View>
-            ))
-          )}
-        </View>
-      </View>
 
-      <View style={styles.quoteBlock}>
-        <Text style={styles.quoteTitle}>Trạng thái hoàn thiện Lab 3</Text>
-        <Text style={styles.quoteItem}>
-          Phase 1 đã hoàn tất Nhóm 3 & Nhóm 5 (7 chỉ số thời gian thực, cảnh báo ngưỡng, biểu đồ SVG
-          6 kênh và trình quản trị Luật tự động).
-        </Text>
-        <Text style={styles.quoteItem}>
-          Tiếp theo: Phase 2 (An ninh 2 cửa, Keypad 3x4, Nhật ký & Push) và Phase 3 (Chiếu sáng RGB,
-          Rèm Servo, Smart Scenes & Ngôi nhà 2.5D).
-        </Text>
-      </View>
+              <View style={styles.climateFooter}>
+                <Text style={styles.climateFooterTitle}>Trạng thái hoàn thiện Lab 3</Text>
+                <Text style={styles.climateFooterBody}>
+                  Phase 1 đã hoàn tất Nhóm 3 & Nhóm 5 (7 chỉ số real-time, Random Walk & đột biến
+                  ngẫu nhiên, sơ đồ xem trước khi hover, biểu đồ SVG và trình quản trị Luật).
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Cột Phải 40% (4/10): Nhóm 5 (An toàn) + Luật tự động */}
+          <View
+            style={[
+              styles.colRight,
+              isWideSplit && styles.colFour,
+              hoveredZone === 'safety' && styles.colElevatedZ,
+            ]}
+          >
+            {/* Vùng Nhóm 5: Nền cát ấm nhẹ phân biệt rõ */}
+            <View
+              style={[
+                styles.safetyZone,
+                hoveredZone === 'safety' && styles.zoneElevatedZ,
+              ]}
+            >
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleWrap}>
+                  <Text style={styles.sectionTitle}>An toàn Môi trường (Nhóm 5)</Text>
+                  <Text style={styles.sectionSub}>
+                    Cảnh báo sớm Gas MQ2, bụi PM2.5, nguồn UPS và radar vật cản.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.sectionLinkBtn}
+                  onPress={() => navigateToCharts('gasPpm')}
+                >
+                  <Text style={styles.sectionLinkText}>Lịch sử ›</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.grid, hoveredZone === 'safety' && styles.gridElevatedZ]}>
+                <SensorCard
+                  label="Gas / Khói"
+                  hardwareTag="MQ2 · VP"
+                  valueText={String(telemetry.gasPpm)}
+                  unit="ppm"
+                  decimals={0}
+                  assessment={assessGasPpm(telemetry.gasPpm)}
+                  historyValues={getSeries('gasPpm')}
+                  thresholdValue={600}
+                  previewPlacement="below"
+                  previewAlign="left"
+                  onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
+                  onPressChart={() => navigateToCharts('gasPpm')}
+                />
+                <SensorCard
+                  label="Bụi PM2.5"
+                  hardwareTag="GPIO 35"
+                  valueText={String(telemetry.pm25)}
+                  unit="µg/m³"
+                  decimals={0}
+                  assessment={assessPm25(telemetry.pm25)}
+                  historyValues={getSeries('pm25')}
+                  thresholdValue={150}
+                  previewPlacement="below"
+                  previewAlign="right"
+                  onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
+                  onPressChart={() => navigateToCharts('pm25')}
+                />
+                <SensorCard
+                  label="Nguồn UPS"
+                  hardwareTag="GPIO 32"
+                  valueText={telemetry.upsVoltage.toFixed(2)}
+                  unit="V"
+                  decimals={2}
+                  assessment={assessUpsVoltage(telemetry.upsVoltage)}
+                  historyValues={getSeries('upsVoltage')}
+                  thresholdValue={3.3}
+                  previewPlacement="above"
+                  previewAlign="left"
+                  onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
+                  onPressChart={() => navigateToCharts('upsVoltage')}
+                />
+                <SensorCard
+                  label="Vật cản"
+                  hardwareTag="HC-SR04"
+                  valueText={telemetry.distanceCm.toFixed(0)}
+                  unit="cm"
+                  decimals={0}
+                  assessment={assessDistance(telemetry.distanceCm)}
+                  historyValues={getSeries('distanceCm')}
+                  thresholdValue={50}
+                  previewPlacement="above"
+                  previewAlign="right"
+                  onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
+                  onPressChart={() => navigateToCharts('distanceCm')}
+                />
+              </View>
+            </View>
+
+            {/* Vùng Luật tự động hóa: Nền đá trung tính tách biệt */}
+            <View style={styles.rulesZone}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleWrap}>
+                  <Text style={styles.sectionTitle}>
+                    Luật tự động ({activeRules.length}/{rules.length} đang bật)
+                  </Text>
+                  <Text style={styles.sectionSub}>
+                    Đánh giá real-time trên Server Worker và gửi Push khi vi phạm ngưỡng.
+                  </Text>
+                </View>
+                <TouchableOpacity style={styles.sectionLinkBtn} onPress={navigateToSecurity}>
+                  <Text style={styles.sectionLinkText}>Tùy chỉnh ›</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.ruleList}>
+                {rules.length === 0 ? (
+                  <View style={[styles.ruleRow, styles.rowLast]}>
+                    <Text style={styles.ruleEmptyText}>
+                      Chưa tải được luật tự động hóa. Chạm "Tùy chỉnh" để kiểm tra hoặc tạo mới.
+                    </Text>
+                  </View>
+                ) : (
+                  rules.slice(0, 6).map((rule, idx) => (
+                    <View
+                      key={rule.id}
+                      style={[
+                        styles.ruleRow,
+                        idx === Math.min(rules.length, 6) - 1 && styles.rowLast,
+                      ]}
+                    >
+                      <Text style={styles.ruleSummaryText}>{formatRuleSummary(rule)}</Text>
+                      <Text
+                        style={[
+                          styles.ruleStateText,
+                          { color: rule.isActive ? colors.success : colors.textMuted },
+                        ]}
+                      >
+                        {rule.isActive ? 'Bật' : 'Tắt'}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -306,11 +411,10 @@ export function DashboardScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   container: {
-    padding: spacing.lg,
-    paddingBottom: 40,
-    maxWidth: 720,
-    width: '100%',
+    width: '90%',
     alignSelf: 'center',
+    paddingVertical: spacing.lg,
+    paddingBottom: 48,
   },
   editorialHeader: {
     marginBottom: spacing.lg,
@@ -370,7 +474,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     padding: spacing.lg,
-    marginBottom: spacing.xl,
   },
   emptyTitle: {
     fontSize: 15,
@@ -383,8 +486,62 @@ const styles = StyleSheet.create({
     marginTop: 6,
     lineHeight: 21,
   },
-  section: {
-    marginBottom: spacing.xl,
+  splitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 20,
+  },
+  splitCol: {
+    flexDirection: 'column',
+    gap: 20,
+  },
+  colClimate: {
+    position: 'relative',
+    zIndex: 1,
+  },
+  colRight: {
+    gap: 20,
+    position: 'relative',
+    zIndex: 1,
+  },
+  colSix: {
+    flex: 6,
+    minWidth: 0,
+  },
+  colFour: {
+    flex: 4,
+    minWidth: 0,
+  },
+  colElevatedZ: {
+    zIndex: 60,
+  },
+  zoneElevatedZ: {
+    zIndex: 60,
+  },
+  climateZone: {
+    backgroundColor: colors.zoneClimateBg,
+    borderWidth: 1,
+    borderColor: colors.zoneClimateBorder,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  safetyZone: {
+    backgroundColor: colors.zoneSafetyBg,
+    borderWidth: 1,
+    borderColor: colors.zoneSafetyBorder,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    position: 'relative',
+    zIndex: 2,
+  },
+  rulesZone: {
+    backgroundColor: colors.zoneRulesBg,
+    borderWidth: 1,
+    borderColor: colors.zoneRulesBorder,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    position: 'relative',
+    zIndex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -424,9 +581,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+    position: 'relative',
+    zIndex: 1,
+  },
+  gridElevatedZ: {
+    zIndex: 90,
   },
   inlineStatusCard: {
-    marginTop: 12,
+    marginTop: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -437,6 +599,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
+    position: 'relative',
+    zIndex: 1,
   },
   inlineStatusLeft: {
     flex: 1,
@@ -456,24 +620,41 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textSecondary,
   },
-  listCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
+  climateFooter: {
+    marginTop: spacing.lg,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.textPrimary,
+    paddingLeft: spacing.md,
+    paddingVertical: 2,
+    position: 'relative',
+    zIndex: 1,
+  },
+  climateFooterTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  climateFooterBody: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 4,
+    lineHeight: 19,
+  },
+  ruleList: {
+    marginTop: 2,
   },
   ruleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 13,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.zoneRulesBorder,
   },
   rowLast: {
     borderBottomWidth: 0,
+    paddingBottom: 2,
   },
   ruleSummaryText: {
     flex: 1,
@@ -488,23 +669,5 @@ const styles = StyleSheet.create({
   ruleEmptyText: {
     fontSize: 13,
     color: colors.textSecondary,
-  },
-  quoteBlock: {
-    borderLeftWidth: 2,
-    borderLeftColor: colors.textPrimary,
-    paddingLeft: spacing.md,
-    paddingVertical: 4,
-  },
-  quoteTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  quoteItem: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 20,
-    marginTop: 6,
   },
 });

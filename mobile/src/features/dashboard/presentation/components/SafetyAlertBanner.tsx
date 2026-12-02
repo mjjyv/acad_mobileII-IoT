@@ -76,6 +76,7 @@ function collectSafetyFindings(telemetry: SensorTelemetry): SafetyFinding[] {
       label: 'Radar siêu âm HC-SR04',
       reading: `${telemetry.distanceCm.toFixed(0)} cm`,
       assessment: assessDistance(telemetry.distanceCm),
+      chartMetric: 'distanceCm',
     },
   ];
 

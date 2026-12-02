@@ -18,6 +18,7 @@ import {
   type ChartMetricKey,
   isAirPolluted,
   isGasDanger,
+  isObjectNear,
   isSoilDry,
   isTempHigh,
   isUpsLow,
@@ -95,6 +96,16 @@ const METRICS: ChartMetricMeta[] = [
     thresholdLabel: 'Ngưỡng pin yếu < 3.30 V',
     isViolation: isUpsLow,
   },
+  {
+    key: 'distanceCm',
+    label: 'Vật cản',
+    unit: 'cm',
+    decimals: 0,
+    lineColor: colors.textPrimary,
+    thresholdValue: 50,
+    thresholdLabel: 'Cảnh báo vùng gần < 50 cm',
+    isViolation: isObjectNear,
+  },
 ];
 
 const SAMPLE_LIMITS = [20, 30, 60] as const;
@@ -102,11 +113,14 @@ const SAMPLE_LIMITS = [20, 30, 60] as const;
 export function SensorChartScreen() {
   const route = useRoute<RouteProp<MainTabParamList, 'Charts'>>();
   const { deviceCode } = useAuthStore();
-  const { telemetry } = useDashboardStore();
+  const { telemetry, liveHistory, telemetrySource } = useDashboardStore();
 
   const [selected, setSelected] = useState<ChartMetricKey>(route.params?.metric ?? 'gasPpm');
+  const [sourceTab, setSourceTab] = useState<'LIVE_STREAM' | 'POSTGRES'>(
+    telemetrySource === 'SIMULATED' ? 'LIVE_STREAM' : 'POSTGRES'
+  );
   const [sampleLimit, setSampleLimit] = useState<(typeof SAMPLE_LIMITS)[number]>(30);
-  const [items, setItems] = useState<SensorHistoryPoint[]>([]);
+  const [dbItems, setDbItems] = useState<SensorHistoryPoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chartWidth, setChartWidth] = useState(300);
@@ -122,7 +136,7 @@ export function SensorChartScreen() {
     setError(null);
     try {
       const data = await deviceRepository.getHistory(deviceCode, sampleLimit);
-      setItems([...data].reverse());
+      setDbItems([...data].reverse());
     } catch (err) {
       setError(extractApiErrorMessage(err));
     } finally {
@@ -134,8 +148,9 @@ export function SensorChartScreen() {
     void loadHistory();
   }, [loadHistory]);
 
+  const activeItems = sourceTab === 'LIVE_STREAM' && liveHistory.length > 0 ? liveHistory : dbItems;
   const metricMeta = METRICS.find((m) => m.key === selected) ?? METRICS[0];
-  const values = items.map((item) => item[selected]);
+  const values = activeItems.map((item) => item[selected]);
   const liveValue = telemetry ? telemetry[selected] : null;
 
   const rawMin = values.length ? Math.min(...values) : 0;
@@ -146,7 +161,7 @@ export function SensorChartScreen() {
   const yMax = rawMax + paddingY;
   const ySpan = yMax - yMin || 1;
 
-  const chartHeight = 200;
+  const chartHeight = 210;
   const padX = 14;
   const padY = 16;
   const innerWidth = Math.max(180, chartWidth - padX * 2);
@@ -177,19 +192,20 @@ export function SensorChartScreen() {
       ? padY + (1 - (metricMeta.thresholdValue - yMin) / ySpan) * innerHeight
       : null;
 
-  const recentSamples = [...items].reverse().slice(0, 5);
+  const recentSamples = [...activeItems].reverse().slice(0, 5);
   const liveBreached = liveValue !== null && metricMeta.isViolation?.(liveValue);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
       <View style={styles.editorialHeader}>
         <Text style={styles.metaLine}>
-          Phân tích lịch sử · {deviceCode} · {items.length} điểm dữ liệu PostgreSQL
+          Phân tích lịch sử · {deviceCode} · {activeItems.length} điểm dữ liệu (
+          {sourceTab === 'LIVE_STREAM' ? 'Luồng trực tiếp' : 'PostgreSQL'})
         </Text>
         <Text style={styles.pageTitle}>Biểu đồ Biến thiên Cảm biến</Text>
         <Text style={styles.pageLead}>
-          Chọn một trong 6 chỉ số khí hậu hoặc an toàn môi trường để theo dõi xu hướng theo thời
-          gian thực và đối chiếu với ngưỡng cảnh báo.
+          Theo dõi đầy đủ 7 chỉ số môi trường, an toàn và vật cản từ luồng Random Walk / Live MQTT
+          hoặc lịch sử lưu trữ PostgreSQL.
         </Text>
       </View>
 
@@ -215,28 +231,48 @@ export function SensorChartScreen() {
 
       <View style={styles.toolbarRow}>
         <View style={styles.limitGroup}>
-          {SAMPLE_LIMITS.map((limit) => {
-            const active = limit === sampleLimit;
-            return (
-              <TouchableOpacity
-                key={limit}
-                style={[styles.limitBtn, active && styles.limitBtnActive]}
-                onPress={() => setSampleLimit(limit)}
-              >
-                <Text style={[styles.limitText, active && styles.limitTextActive]}>
-                  {limit} mẫu
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          <TouchableOpacity
+            style={[styles.limitBtn, sourceTab === 'LIVE_STREAM' && styles.limitBtnActive]}
+            onPress={() => setSourceTab('LIVE_STREAM')}
+          >
+            <Text style={[styles.limitText, sourceTab === 'LIVE_STREAM' && styles.limitTextActive]}>
+              Luồng trực tiếp ({liveHistory.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.limitBtn, sourceTab === 'POSTGRES' && styles.limitBtnActive]}
+            onPress={() => setSourceTab('POSTGRES')}
+          >
+            <Text style={[styles.limitText, sourceTab === 'POSTGRES' && styles.limitTextActive]}>
+              PostgreSQL
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.refreshBtn} onPress={() => void loadHistory()}>
-          <Text style={styles.refreshText}>Làm mới</Text>
-        </TouchableOpacity>
+        {sourceTab === 'POSTGRES' ? (
+          <View style={styles.limitGroup}>
+            {SAMPLE_LIMITS.map((limit) => {
+              const active = limit === sampleLimit;
+              return (
+                <TouchableOpacity
+                  key={limit}
+                  style={[styles.limitBtn, active && styles.limitBtnActive]}
+                  onPress={() => setSampleLimit(limit)}
+                >
+                  <Text style={[styles.limitText, active && styles.limitTextActive]}>
+                    {limit}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity style={styles.refreshBtn} onPress={() => void loadHistory()}>
+              <Text style={styles.refreshText}>Làm mới</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
 
-      {error ? (
+      {error && sourceTab === 'POSTGRES' ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error}</Text>
         </View>
@@ -253,12 +289,7 @@ export function SensorChartScreen() {
           {liveValue !== null ? (
             <View style={styles.liveReadingBox}>
               <Text style={styles.liveLabel}>Hiện tại</Text>
-              <Text
-                style={[
-                  styles.liveValue,
-                  liveBreached && { color: colors.danger },
-                ]}
-              >
+              <Text style={[styles.liveValue, liveBreached && { color: colors.danger }]}>
                 {liveValue.toFixed(metricMeta.decimals)} {metricMeta.unit}
               </Text>
             </View>
@@ -274,10 +305,10 @@ export function SensorChartScreen() {
             }
           }}
         >
-          {loading ? (
+          {loading && sourceTab === 'POSTGRES' ? (
             <ActivityIndicator color={colors.textPrimary} style={styles.loader} />
           ) : values.length === 0 ? (
-            <Text style={styles.emptyText}>Chưa có dữ liệu lịch sử trong PostgreSQL.</Text>
+            <Text style={styles.emptyText}>Chưa có dữ liệu cho nguồn đã chọn.</Text>
           ) : (
             <Svg width={chartWidth} height={chartHeight}>
               <Line
@@ -350,7 +381,7 @@ export function SensorChartScreen() {
           <>
             <View style={styles.rangeLabels}>
               <Text style={styles.rangeText}>
-                {new Date(items[0].recordedAt).toLocaleTimeString()}
+                {new Date(activeItems[0].recordedAt).toLocaleTimeString()}
               </Text>
               {thresholdY !== null ? (
                 <Text style={styles.thresholdInlineText}>
@@ -358,7 +389,7 @@ export function SensorChartScreen() {
                 </Text>
               ) : null}
               <Text style={styles.rangeText}>
-                {new Date(items[items.length - 1].recordedAt).toLocaleTimeString()}
+                {new Date(activeItems[activeItems.length - 1].recordedAt).toLocaleTimeString()}
               </Text>
             </View>
 
@@ -401,12 +432,7 @@ export function SensorChartScreen() {
                   <Text style={styles.sampleTime}>
                     {new Date(sample.recordedAt).toLocaleString()}
                   </Text>
-                  <Text
-                    style={[
-                      styles.sampleVal,
-                      violated && { color: colors.danger },
-                    ]}
-                  >
+                  <Text style={[styles.sampleVal, violated && { color: colors.danger }]}>
                     {val.toFixed(metricMeta.decimals)} {metricMeta.unit}
                   </Text>
                 </View>
@@ -422,11 +448,11 @@ export function SensorChartScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   container: {
-    padding: spacing.lg,
-    paddingBottom: 40,
-    maxWidth: 720,
-    width: '100%',
+    width: '90%',
+    maxWidth: 960,
     alignSelf: 'center',
+    paddingVertical: spacing.lg,
+    paddingBottom: 40,
   },
   editorialHeader: { marginBottom: spacing.lg },
   metaLine: {
@@ -471,6 +497,7 @@ const styles = StyleSheet.create({
   },
   toolbarRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.md,
@@ -478,7 +505,9 @@ const styles = StyleSheet.create({
   },
   limitGroup: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
+    alignItems: 'center',
   },
   limitBtn: {
     backgroundColor: colors.surface,
@@ -563,7 +592,7 @@ const styles = StyleSheet.create({
   },
   svgWrap: {
     width: '100%',
-    minHeight: 200,
+    minHeight: 210,
     justifyContent: 'center',
   },
   loader: {

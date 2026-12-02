@@ -10,6 +10,14 @@ export const colors = {
   textSecondary: '#6B6B6B',
   textMuted: '#8E8E8A',
 
+  // Subtle Editorial Zone Tints (Group 3 / Group 5 / Rules distinction)
+  zoneClimateBg: '#F3F6F2',
+  zoneClimateBorder: '#DCE3DA',
+  zoneSafetyBg: '#FBF6F0',
+  zoneSafetyBorder: '#EAE0D4',
+  zoneRulesBg: '#F3F2EE',
+  zoneRulesBorder: '#E1DFD7',
+
   // Primary ink & Editorial accents
   primary: '#191919',
   primaryDark: '#191919',

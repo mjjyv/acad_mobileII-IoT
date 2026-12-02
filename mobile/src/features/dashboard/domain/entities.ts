@@ -7,7 +7,8 @@ export type ChartMetricKey =
   | 'pm25'
   | 'gasPpm'
   | 'soilMoisture'
-  | 'upsVoltage';
+  | 'upsVoltage'
+  | 'distanceCm';
 
 export type ThresholdLevel = 'normal' | 'warning' | 'danger';
 
@@ -26,6 +27,20 @@ export interface SensorTelemetry {
 
 export interface SensorHistoryPoint extends SensorTelemetry {
   id: string;
+}
+
+export type TrendHistoryMap = Record<ChartMetricKey, number[]>;
+
+export function createEmptyTrendMap(): TrendHistoryMap {
+  return {
+    temperature: [],
+    humidity: [],
+    pm25: [],
+    gasPpm: [],
+    soilMoisture: [],
+    upsVoltage: [],
+    distanceCm: [],
+  };
 }
 
 export interface SmartHomeDevice {
@@ -189,7 +204,7 @@ export function assessGasPpm(value: number): MetricAssessment {
     return {
       level: 'danger',
       statusLabel: 'Rò rỉ Gas / Khói',
-      ruleCaption: 'Báo động > 600 ppm (phục hồi ≤ 450)',
+      ruleCaption: 'Báo động > 600 ppm (hồi ≤ 450)',
       progressRatio: clamp01(value / 1000),
     };
   }
@@ -197,7 +212,7 @@ export function assessGasPpm(value: number): MetricAssessment {
     return {
       level: 'warning',
       statusLabel: 'Tăng nhẹ',
-      ruleCaption: 'Báo động > 600 ppm (phục hồi ≤ 450)',
+      ruleCaption: 'Báo động > 600 ppm (hồi ≤ 450)',
       progressRatio: clamp01(value / 1000),
     };
   }
@@ -214,7 +229,7 @@ export function assessUpsVoltage(value: number): MetricAssessment {
     return {
       level: 'danger',
       statusLabel: 'Mất lưới / Pin yếu',
-      ruleCaption: 'Cảnh báo < 3.30 V (phục hồi ≥ 3.60 V)',
+      ruleCaption: 'Cảnh báo < 3.30 V (hồi ≥ 3.60 V)',
       progressRatio: clamp01(value / 4.2),
     };
   }
@@ -222,7 +237,7 @@ export function assessUpsVoltage(value: number): MetricAssessment {
     return {
       level: 'warning',
       statusLabel: 'Đang nạp lại',
-      ruleCaption: 'Cảnh báo < 3.30 V (phục hồi ≥ 3.60 V)',
+      ruleCaption: 'Cảnh báo < 3.30 V (hồi ≥ 3.60 V)',
       progressRatio: clamp01(value / 4.2),
     };
   }

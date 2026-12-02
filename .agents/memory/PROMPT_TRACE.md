@@ -234,3 +234,17 @@
 4. **Ràng buộc bất biến:** Khớp ngưỡng `firmware/sketch.ino` (`gasPpm > 600` không dùng mốc nháp `400`), dùng `ruleThresholdSchema` Zod validation, xác nhận xóa rule 2 bước nội tuyến hoạt động trên cả Web lẫn Expo Go, đo chiều rộng biểu đồ SVG bằng `onLayout` chống tràn desktop.
 5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` exit `0`; test trực tiếp `http://localhost:8081/` ở cả `1300x778`, `680x778` và `390x844` xác nhận 0 lỗi console, CRUD Rule hoạt động thật với PostgreSQL.
 6. **Quyết định xử lý:** Đã phát hiện và khắc phục 2 chi tiết UX khi test trình duyệt (chỉnh `tabBarStyle.height` lên `68px` tránh cắt nhãn ở viewport hẹp và rút gọn nhãn thẻ cảm biến tránh ellipsis `...` trên `390px`), đồng bộ tài liệu và đẩy lên `origin/main`.
+
+---
+
+## [TRACE-21] 2026-12-02 — Bổ sung Data Simulation (Random Walk + Random Spike), Hover Preview SVG & Bố cục 90% chia 6/4 phân vùng nền
+
+1. **Mục tiêu gốc:** Áp dụng Data Simulation cho cảm biến (nhiễu dao động nhẹ Random Walk quanh mức chuẩn + giả lập sự kiện đột biến ngẫu nhiên); trên `Giám sát`, khi hover thẻ sẽ hiển thị sơ đồ xem trước SVG; bề rộng `90%`, chia tỷ lệ `6` (Nhóm 3) / `4` (Nhóm 5 + Luật) và dùng màu nền phân vùng nhẹ để dễ phân biệt.
+2. **Đặc tả chuẩn hóa:**
+   - **Data Simulation (`sensorSimulator.ts` + `useDashboardStore.ts` + `SimulationControlBar.tsx`):** Thuật toán Mean-Reverting Random Walk (Ornstein-Uhlenbeck rời rạc) quanh giá trị chuẩn kèm máy trạng thái đột biến ngẫu nhiên 6 kịch bản (`GAS_LEAK`, `HIGH_PM25`, `POWER_LOSS`, `SOIL_DRY`, `HIGH_TEMP`, `PROXIMITY`) và nút `Gây đột biến ngay`. Hỗ trợ 3 chế độ `Tự động` (ưu tiên 100% ESP32 Live MQTT khi Online, tự mô phỏng khi Offline), `Mô phỏng`, `Chỉ MQTT thật`.
+   - **Hover Preview (`SensorHoverPreview.tsx` + `SensorCard.tsx`):** Rê chuột (`onHoverIn` / `onHoverOut`) bật popup đồ thị SVG xem trước (`30` nhịp gần nhất, đường ngưỡng đứt đỏ, `Thấp nhất · Hiện tại · Cao nhất`) với `pointerEvents="none"` chống nhấp nháy và nâng `zIndex` từng tầng vùng/lưới.
+   - **Bố cục `90%` & chia `6/4` (`DashboardScreen.tsx` + `tokens.ts`):** Container rộng `90%`; desktop (`>= 920px`/`900px`) chia cột trái `flex: 6` (Nhóm 3 nền `#F3F6F2`) và cột phải `flex: 4` (Nhóm 5 nền `#FBF6F0` + Luật nền `#F3F2EE`); mobile `< 900px` tự xếp 1 cột gọn gàng; `SensorChartScreen` mở rộng 7 kênh (thêm `Vật cản`) và hỗ trợ xem `Luồng trực tiếp` lẫn `PostgreSQL`.
+3. **Phân hệ chịu tác động:** `mobile/src/core/theme/tokens.ts`, `mobile/src/features/dashboard/`, `mobile/src/navigation/AppNavigator.tsx`, `docs/05-uml-react-native-arch.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Chế độ `AUTO` tuyệt đối không ghi đè dữ liệu thật khi ESP32 Wokwi đang gửi MQTT live; màu nền vùng giữ bảng trung tính ấm `editorial-taste-ui`, không dùng màu gắt hoặc tràn khung ở `390x844`.
+5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` exit `0`; test trực tiếp `1366x860` và `390x844` trên `http://localhost:8081/` với `0` lỗi console, kiểm chứng đủ hover Nhóm 3/5, Random Walk, Đột biến ngẫu nhiên và responsive mobile.
+6. **Quyết định xử lý:** Đã phát hiện và xử lý hai điểm tinh chỉnh khi QA trình duyệt (nâng `zIndex` lưới thẻ Nhóm 3 trên khối Relay để không che đáy popup hover `Nhiệt độ`, và xếp dọc thanh `SimulationControlBar` trên `< 920px` tránh tràn `390px`) trước khi push GitHub.

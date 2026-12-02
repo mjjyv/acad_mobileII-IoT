@@ -81,7 +81,7 @@ function SettingsTabIcon({ color }: { color: string }) {
 
 function MainTabs() {
   const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
-  const { initRealtime } = useDashboardStore();
+  const { initRealtime, stepSimulation } = useDashboardStore();
 
   useEffect(() => {
     void initRealtime({
@@ -91,6 +91,13 @@ function MainTabs() {
       deviceCode,
     });
   }, [deviceCode, initRealtime, mqttPass, mqttUser, mqttWsUrl]);
+
+  useEffect(() => {
+    const simTimer = setInterval(() => {
+      stepSimulation();
+    }, 2500);
+    return () => clearInterval(simTimer);
+  }, [stepSimulation]);
 
   return (
     <Tab.Navigator

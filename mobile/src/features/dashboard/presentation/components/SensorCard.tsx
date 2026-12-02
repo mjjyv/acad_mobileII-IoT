@@ -1,14 +1,21 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import type { MetricAssessment } from '../../domain/entities';
+import { SensorHoverPreview } from './SensorHoverPreview';
 
 interface SensorCardProps {
   label: string;
   hardwareTag: string;
   valueText: string;
   unit: string;
+  decimals: number;
   assessment: MetricAssessment;
+  historyValues: number[];
+  thresholdValue?: number;
+  previewPlacement?: 'below' | 'above';
+  previewAlign?: 'left' | 'right';
+  onHoverChange?: (hovered: boolean) => void;
   onPressChart?: () => void;
 }
 
@@ -17,9 +24,17 @@ export function SensorCard({
   hardwareTag,
   valueText,
   unit,
+  decimals,
   assessment,
+  historyValues,
+  thresholdValue,
+  previewPlacement = 'below',
+  previewAlign = 'left',
+  onHoverChange,
   onPressChart,
 }: SensorCardProps) {
+  const [hovered, setHovered] = useState(false);
+
   const isDanger = assessment.level === 'danger';
   const isWarning = assessment.level === 'warning';
 
@@ -29,11 +44,13 @@ export function SensorCard({
       ? colors.warningBg
       : colors.surface;
 
-  const borderColor = isDanger
-    ? colors.danger
-    : isWarning
-      ? colors.warning
-      : colors.border;
+  const borderColor = hovered
+    ? colors.textPrimary
+    : isDanger
+      ? colors.danger
+      : isWarning
+        ? colors.warning
+        : colors.border;
 
   const semanticColor = isDanger
     ? colors.danger
@@ -41,72 +58,92 @@ export function SensorCard({
       ? colors.warning
       : colors.textPrimary;
 
-  const barFillColor = isDanger
-    ? colors.danger
-    : isWarning
-      ? colors.warning
-      : colors.textPrimary;
-
   const widthPercent = `${Math.round(assessment.progressRatio * 100)}%` as `${number}%`;
 
-  const body = (
-    <View style={[styles.card, { backgroundColor: cardBackground, borderColor }]}>
-      <View style={styles.topRow}>
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text style={styles.tag}>{hardwareTag}</Text>
-      </View>
+  const handleHover = (next: boolean) => {
+    setHovered(next);
+    onHoverChange?.(next);
+  };
 
-      <View style={styles.valueRow}>
-        <Text style={[styles.value, { color: semanticColor }]}>{valueText}</Text>
-        <Text style={styles.unit}>{unit}</Text>
-      </View>
+  return (
+    <View style={[styles.cardSlot, hovered && styles.cardSlotHovered]}>
+      <Pressable
+        onPress={onPressChart}
+        onHoverIn={() => handleHover(true)}
+        onHoverOut={() => handleHover(false)}
+        style={({ pressed }) => [
+          styles.card,
+          { backgroundColor: cardBackground, borderColor },
+          pressed && styles.cardPressed,
+        ]}
+      >
+        <View style={styles.topRow}>
+          <Text style={styles.label}>{label}</Text>
+          <Text style={styles.tag}>{hardwareTag}</Text>
+        </View>
 
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: widthPercent, backgroundColor: barFillColor }]} />
-      </View>
+        <View style={styles.valueRow}>
+          <Text style={[styles.value, { color: semanticColor }]}>{valueText}</Text>
+          <Text style={styles.unit}>{unit}</Text>
+        </View>
 
-      <View style={styles.statusRow}>
-        <Text
-          style={[
-            styles.statusText,
-            (isDanger || isWarning) && { color: semanticColor, fontWeight: '700' },
-          ]}
-          numberOfLines={1}
-        >
-          {assessment.statusLabel}
-        </Text>
-        {onPressChart ? <Text style={styles.chartHint}>Biểu đồ ›</Text> : null}
-      </View>
+        <View style={styles.track}>
+          <View
+            style={[styles.trackFill, { width: widthPercent, backgroundColor: semanticColor }]}
+          />
+        </View>
 
-      <Text style={styles.ruleCaption} numberOfLines={1}>
-        {assessment.ruleCaption}
-      </Text>
+        <View style={styles.statusRow}>
+          <Text
+            style={[
+              styles.statusText,
+              (isDanger || isWarning) && { color: semanticColor, fontWeight: '700' },
+            ]}
+          >
+            {assessment.statusLabel}
+          </Text>
+          {onPressChart ? (
+            <Text style={styles.chartHint}>{hovered ? 'Đang xem sơ đồ' : 'Biểu đồ ›'}</Text>
+          ) : null}
+        </View>
+
+        <Text style={styles.ruleCaption}>{assessment.ruleCaption}</Text>
+      </Pressable>
+
+      {hovered && historyValues.length > 0 ? (
+        <SensorHoverPreview
+          label={label}
+          unit={unit}
+          decimals={decimals}
+          values={historyValues}
+          thresholdValue={thresholdValue}
+          level={assessment.level}
+          placement={previewPlacement}
+          align={previewAlign}
+        />
+      ) : null}
     </View>
   );
-
-  if (onPressChart) {
-    return (
-      <TouchableOpacity style={styles.cardSlot} activeOpacity={0.75} onPress={onPressChart}>
-        {body}
-      </TouchableOpacity>
-    );
-  }
-
-  return <View style={styles.cardSlot}>{body}</View>;
 }
 
 const styles = StyleSheet.create({
   cardSlot: {
-    flexBasis: '48%',
+    flexBasis: '47%',
     flexGrow: 1,
     minWidth: 152,
+    position: 'relative',
+    zIndex: 1,
+  },
+  cardSlotHovered: {
+    zIndex: 80,
   },
   card: {
     borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.md,
+  },
+  cardPressed: {
+    opacity: 0.9,
   },
   topRow: {
     flexDirection: 'row',
@@ -119,7 +156,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.textPrimary,
-    flex: 1,
+    flexShrink: 1,
   },
   tag: {
     fontSize: 12,
@@ -164,7 +201,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: colors.textSecondary,
-    flex: 1,
+    flexShrink: 1,
   },
   chartHint: {
     fontSize: 12,
@@ -175,5 +212,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textMuted,
     marginTop: 4,
+    lineHeight: 16,
   },
 });

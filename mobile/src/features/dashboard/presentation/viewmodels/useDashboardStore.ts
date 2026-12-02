@@ -4,18 +4,54 @@ import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttServi
 import { deviceRepository } from '../../data/deviceRepository';
 import type {
   AutomationRule,
+  ChartMetricKey,
   CreateRulePayload,
   SecurityAlert,
+  SensorHistoryPoint,
   SensorTelemetry,
   SmartHomeDevice,
   UpdateRulePayload,
 } from '../../domain/entities';
+import {
+  type ActiveSpike,
+  advanceSimulationTick,
+  createSpikeEvent,
+  generateSimulatedWarmupSeries,
+} from '../../domain/sensorSimulator';
+
+export type DataSourceMode = 'AUTO' | 'SIMULATION' | 'LIVE_ONLY';
+export type TelemetrySourceKind = 'SIMULATED' | 'LIVE_MQTT' | 'POSTGRES_SNAPSHOT';
+
+const MAX_TREND_POINTS = 30;
+const LIVE_MQTT_HOLD_MS = 15000;
+
+function toHistoryPoint(telemetry: SensorTelemetry, prefix: string): SensorHistoryPoint {
+  return {
+    id: `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+    ...telemetry,
+  };
+}
+
+function appendHistoryPoint(
+  history: SensorHistoryPoint[],
+  point: SensorHistoryPoint
+): SensorHistoryPoint[] {
+  const next = [...history, point];
+  return next.length > MAX_TREND_POINTS ? next.slice(next.length - MAX_TREND_POINTS) : next;
+}
 
 interface DashboardStore {
   mqttStatus: MqttConnectionStatus;
   mqttError: string | null;
   device: SmartHomeDevice;
   telemetry: SensorTelemetry | null;
+  liveHistory: SensorHistoryPoint[];
+  dataSourceMode: DataSourceMode;
+  telemetrySource: TelemetrySourceKind;
+  autoSpikesEnabled: boolean;
+  activeSpike: ActiveSpike | null;
+  simCooldownTicks: number;
+  lastLiveMqttAt: number;
   recentAlerts: SecurityAlert[];
   isFetchingLatest: boolean;
   apiError: string | null;
@@ -29,6 +65,10 @@ interface DashboardStore {
     deviceCode: string;
   }) => Promise<void>;
   refreshLatest: (deviceCode: string) => Promise<void>;
+  setDataSourceMode: (mode: DataSourceMode) => void;
+  setAutoSpikesEnabled: (enabled: boolean) => void;
+  stepSimulation: () => void;
+  triggerManualSpike: (metric?: ChartMetricKey) => void;
   fetchRules: (deviceCode: string) => Promise<void>;
   addRule: (deviceCode: string, payload: CreateRulePayload) => Promise<AutomationRule>;
   editRule: (
@@ -55,6 +95,13 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
     lastSeenAt: null,
   },
   telemetry: null,
+  liveHistory: [],
+  dataSourceMode: 'AUTO',
+  telemetrySource: 'POSTGRES_SNAPSHOT',
+  autoSpikesEnabled: true,
+  activeSpike: null,
+  simCooldownTicks: 2,
+  lastLiveMqttAt: 0,
   recentAlerts: [],
   isFetchingLatest: false,
   apiError: null,
@@ -81,26 +128,43 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         }));
       },
       onTelemetry: (payload) => {
-        set((s) => ({
-          device: {
-            ...s.device,
-            deviceCode: payload.deviceCode,
-            isOnline: true,
-            relayState: payload.relayState,
-            securityArmed: payload.security.securityArmed,
-            lightOn: payload.light?.on ?? s.device.lightOn,
-            lightBrightness: payload.light?.brightness ?? s.device.lightBrightness,
-            lightMode: payload.light?.mode ?? s.device.lightMode,
-            shadePercent: payload.shadePercent ?? s.device.shadePercent,
-            lastSeenAt: new Date().toISOString(),
-          },
-          telemetry: {
-            ...payload.sensors,
-            door1Open: payload.security.door1Open,
-            door2Open: payload.security.door2Open,
-            recordedAt: new Date().toISOString(),
-          },
-        }));
+        const { dataSourceMode } = get();
+        const realTelemetry: SensorTelemetry = {
+          ...payload.sensors,
+          door1Open: payload.security.door1Open,
+          door2Open: payload.security.door2Open,
+          recordedAt: new Date().toISOString(),
+        };
+
+        set((s) => {
+          const baseUpdate = {
+            lastLiveMqttAt: Date.now(),
+            device: {
+              ...s.device,
+              deviceCode: payload.deviceCode,
+              isOnline: true,
+              relayState: payload.relayState,
+              securityArmed: payload.security.securityArmed,
+              lightOn: payload.light?.on ?? s.device.lightOn,
+              lightBrightness: payload.light?.brightness ?? s.device.lightBrightness,
+              lightMode: payload.light?.mode ?? s.device.lightMode,
+              shadePercent: payload.shadePercent ?? s.device.shadePercent,
+              lastSeenAt: realTelemetry.recordedAt,
+            },
+          };
+
+          if (dataSourceMode === 'SIMULATION') {
+            return baseUpdate;
+          }
+
+          return {
+            ...baseUpdate,
+            telemetrySource: 'LIVE_MQTT',
+            activeSpike: null,
+            telemetry: realTelemetry,
+            liveHistory: appendHistoryPoint(s.liveHistory, toHistoryPoint(realTelemetry, 'mqtt')),
+          };
+        });
       },
       onRelayState: (relayState) => {
         set((s) => ({ device: { ...s.device, relayState } }));
@@ -133,16 +197,59 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
 
     mqttService.connect({ wsUrl, username, password, deviceCode });
     await Promise.all([get().refreshLatest(deviceCode), get().fetchRules(deviceCode)]);
+
+    const { dataSourceMode, device, liveHistory, telemetry } = get();
+    if (
+      dataSourceMode === 'SIMULATION' ||
+      (dataSourceMode === 'AUTO' && !device.isOnline)
+    ) {
+      if (liveHistory.length < 5) {
+        const warmup = generateSimulatedWarmupSeries(telemetry, 20);
+        set({
+          liveHistory: warmup,
+          telemetry: warmup[warmup.length - 1],
+          telemetrySource: 'SIMULATED',
+        });
+      } else {
+        get().stepSimulation();
+      }
+    }
   },
 
   refreshLatest: async (deviceCode: string) => {
     set({ isFetchingLatest: true, apiError: null });
     try {
-      const { device, telemetry } = await deviceRepository.getLatest(deviceCode);
-      set({
-        device,
-        telemetry: telemetry ?? get().telemetry,
-        isFetchingLatest: false,
+      const [{ device, telemetry }, dbHistory] = await Promise.all([
+        deviceRepository.getLatest(deviceCode),
+        deviceRepository.getHistory(deviceCode, 20).catch(() => [] as SensorHistoryPoint[]),
+      ]);
+
+      set((s) => {
+        const keepSimulated =
+          s.dataSourceMode === 'SIMULATION' ||
+          (s.dataSourceMode === 'AUTO' && !device.isOnline && s.telemetrySource === 'SIMULATED');
+
+        const chronologicalDb = [...dbHistory].reverse();
+        const nextHistory =
+          s.liveHistory.length > 0
+            ? s.liveHistory
+            : chronologicalDb.length > 0
+              ? chronologicalDb
+              : telemetry
+                ? [toHistoryPoint(telemetry, 'snap')]
+                : [];
+
+        return {
+          device,
+          telemetry: keepSimulated ? s.telemetry : (telemetry ?? s.telemetry),
+          liveHistory: nextHistory,
+          telemetrySource: keepSimulated
+            ? 'SIMULATED'
+            : device.isOnline
+              ? 'LIVE_MQTT'
+              : 'POSTGRES_SNAPSHOT',
+          isFetchingLatest: false,
+        };
       });
     } catch (err) {
       set({
@@ -150,6 +257,127 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         apiError: extractApiErrorMessage(err),
       });
     }
+  },
+
+  setDataSourceMode: (mode) => {
+    set((s) => {
+      if (mode === 'SIMULATION') {
+        const warmup =
+          s.telemetrySource !== 'SIMULATED' || s.liveHistory.length < 5
+            ? generateSimulatedWarmupSeries(s.telemetry, 20)
+            : s.liveHistory;
+        return {
+          dataSourceMode: mode,
+          telemetrySource: 'SIMULATED',
+          liveHistory: warmup,
+          telemetry: warmup[warmup.length - 1] ?? s.telemetry,
+        };
+      }
+
+      if (mode === 'LIVE_ONLY') {
+        return {
+          dataSourceMode: mode,
+          activeSpike: null,
+          telemetrySource: s.device.isOnline ? 'LIVE_MQTT' : 'POSTGRES_SNAPSHOT',
+        };
+      }
+
+      return { dataSourceMode: mode, activeSpike: null };
+    });
+
+    if (mode === 'LIVE_ONLY') {
+      void get().refreshLatest(get().device.deviceCode);
+    }
+  },
+
+  setAutoSpikesEnabled: (enabled) => {
+    set((s) => ({
+      autoSpikesEnabled: enabled,
+      activeSpike: enabled ? s.activeSpike : null,
+    }));
+  },
+
+  stepSimulation: () => {
+    const state = get();
+    if (state.dataSourceMode === 'LIVE_ONLY') return;
+
+    const liveMqttActive =
+      state.device.isOnline && Date.now() - state.lastLiveMqttAt < LIVE_MQTT_HOLD_MS;
+    if (state.dataSourceMode === 'AUTO' && liveMqttActive) return;
+
+    // Seed baseline Random Walk curve on first switch from flat snapshot
+    if (state.telemetrySource !== 'SIMULATED') {
+      const warmup = generateSimulatedWarmupSeries(state.telemetry, 20);
+      set({
+        liveHistory: warmup,
+        telemetry: warmup[warmup.length - 1],
+        telemetrySource: 'SIMULATED',
+      });
+      return;
+    }
+
+    const result = advanceSimulationTick({
+      currentTelemetry: state.telemetry,
+      currentRelay: state.device.relayState,
+      activeSpike: state.activeSpike,
+      cooldownTicks: state.simCooldownTicks,
+      allowAutoSpikes: state.autoSpikesEnabled,
+    });
+
+    set((s) => ({
+      telemetrySource: 'SIMULATED',
+      telemetry: result.telemetry,
+      activeSpike: result.activeSpike,
+      simCooldownTicks: result.cooldownTicks,
+      liveHistory: appendHistoryPoint(s.liveHistory, toHistoryPoint(result.telemetry, 'sim')),
+      device: {
+        ...s.device,
+        relayState: result.relayState,
+      },
+      recentAlerts: result.newAlert
+        ? [result.newAlert, ...s.recentAlerts].slice(0, 20)
+        : s.recentAlerts,
+    }));
+  },
+
+  triggerManualSpike: (metric) => {
+    const state = get();
+    const spike = createSpikeEvent(metric);
+
+    const warmupHistory =
+      state.telemetrySource !== 'SIMULATED'
+        ? generateSimulatedWarmupSeries(state.telemetry, 20)
+        : state.liveHistory;
+
+    const baseTelemetry = warmupHistory[warmupHistory.length - 1] ?? state.telemetry;
+    const result = advanceSimulationTick({
+      currentTelemetry: baseTelemetry,
+      currentRelay: state.device.relayState,
+      activeSpike: spike,
+      cooldownTicks: 0,
+      allowAutoSpikes: false,
+    });
+
+    const manualAlert: SecurityAlert = {
+      alertType: spike.alertType,
+      severity: spike.severity,
+      message: spike.message,
+      createdAt: new Date().toISOString(),
+    };
+
+    set((s) => ({
+      dataSourceMode: s.dataSourceMode === 'LIVE_ONLY' ? 'SIMULATION' : s.dataSourceMode,
+      telemetrySource: 'SIMULATED',
+      telemetry: result.telemetry,
+      activeSpike: spike,
+      simCooldownTicks: 4,
+      liveHistory: appendHistoryPoint(warmupHistory, toHistoryPoint(result.telemetry, 'spike')),
+      device: {
+        ...s.device,
+        relayState: result.relayState,
+      },
+      recentAlerts: [manualAlert, ...s.recentAlerts].slice(0, 20),
+    }));
   },
 
   fetchRules: async (deviceCode: string) => {

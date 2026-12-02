@@ -145,3 +145,15 @@
   1. `Alert.alert` với callback nút xác nhận không thực thi trên `react-native-web` -> triển khai nút xác nhận xóa 2 bước nội tuyến (`Xóa` → `Xác nhận` / `Hủy`) cùng banner phản hồi inline chạy đồng nhất cả Web và Mobile.
   2. Chiều rộng cố định `Dimensions.get('window').width` làm SVG tràn khung `maxWidth: 720` trên desktop -> dùng `onLayout` đo chiều rộng thực tế của vùng chứa SVG.
   3. Nhãn Bottom Tab bị cắt vài pixel khi rớt xuống dưới icon ở `< 768px` -> nâng `tabBarStyle.height` lên `68px` (`paddingBottom: 8`).
+
+---
+
+### Bổ sung Phase 1 — Data Simulation (Random Walk + Spike), Hover Preview SVG & Bố cục 90% chia 6/4
+
+- **Luồng hiệu quả:** Thiết kế `sensorSimulator.ts` theo mô hình Mean-Reverting Random Walk + chế độ `AUTO` giúp vừa minh họa dao động và đột biến sống động ngay khi Wokwi Offline, vừa nhường toàn quyền tức thì cho dữ liệu thật từ ESP32 qua EMQX MQTT khi Online (không phá vỡ `phieu-cham.md`).
+- **Tài liệu & Skill đã tham chiếu:**
+  - `.agents/skills/editorial-taste-ui/SKILL.md#L12-L42` (lựa chọn 3 tông nền phân vùng `#F3F6F2`, `#FBF6F0`, `#F3F2EE` vẫn giữ `>92%` trung tính ấm).
+  - `mobile/node_modules/react-native/Libraries/Components/Pressable/Pressable.d.ts#L41` (xác nhận props chuẩn `onHoverIn` / `onHoverOut`).
+- **Vấn đề kỹ thuật đã giải quyết:**
+  1. Stacking context giữa hàng lưới trên (`Nhiệt độ`) và khối anh em cùng cấp bên dưới (`Relay tải`) khiến phần đáy popup hover bị che -> thêm `gridElevatedZ: { zIndex: 90 }` khi đang hover trong zone đó và đặt `pointerEvents="none"` cho popup.
+  2. Flex wrap ngang của `SimulationControlBar` trên màn hình `390px` đẩy nút `Gây đột biến ngay` tràn mép phải -> chuyển `flexDirection: 'column'` cho `< 920px` để mọi nút tự gập thành 2 hàng gọn bên trong thẻ.
