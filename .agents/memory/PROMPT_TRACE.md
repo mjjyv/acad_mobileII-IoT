@@ -157,3 +157,15 @@
 5. **Tiêu chí nghiệm thu:** Bản lưu trữ sạch 0 secret trong `references/templates/lab3-mobile-v1/`, kế hoạch 5 Phase phân tách rõ theo 6 nhóm chức năng sẵn sàng xin duyệt trước khi tái cấu trúc `mobile/`, đã push lên `origin/main`.
 - **Gatekeeper Check:** **PASS** (đặt câu hỏi chốt 2 quyết định kiến trúc trước khi sửa lại `mobile/`).
 - **Outcome:** Đã lưu trữ hoàn chỉnh `lab3-mobile-v1`, lập kế hoạch `2026-12-02-lab3-rebuild-6-groups-plan.md` và push lên GitHub.
+
+
+---
+
+### [TRACE-15] 2026-12-02 — Lưu trữ Full v1 (`v1-archive`) & Chốt Kế hoạch Mở rộng Lab 1 + Dựng lại Lab 3 từ đầu
+1. **Mục tiêu gốc:** *"Cách triển khai lại: Di chuyển toàn bộ mã nguồn vào folder lưu trữ, dựng lại từng Phase từ đầu. Mở rộng Phạm vi phần cứng Lab 1 trong khả năng. Nhận diện `references/functions/functions-plan.md`, bỏ qua những phần không nên triển khai. Hãy chốt kế hoạch."*
+2. **Đặc tả chuẩn hóa:** Gom toàn bộ mã nguồn sạch v1 (`firmware/`, `server/`, `mobile/`) vào `references/templates/v1-archive/`; chốt kế hoạch 3 tầng tại `references/updates/2026-12-02-master-rebuild-plan.md`: Phase A mở rộng an toàn Lab 1 (`NeoPixel GPIO 2`, `Servo GPIO 15`, `MQ2 Gas GPIO 36`), Phase B đồng bộ Lab 2, Phase C dọn sạch `mobile/src/` để dựng lại Lab 3 từ đầu qua 5 Sub-Phases bám sát 6 nhóm chức năng (có Tổng kết + HDSD sau mỗi Phase), kiên quyết bỏ qua các mục không khả thi trong `functions-plan.md`.
+3. **Phân hệ chịu tác động:** `references/templates/v1-archive/*`, `references/updates/2026-12-02-master-rebuild-plan.md`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Không dùng chân ADC2/strapping cấm khi mở rộng ESP32; không lưu secret vào kho lưu trữ; bỏ qua Speech/HCL/Camera AI/IR/kWh/Cảm biến mưa/Rò nước/IFTTT.
+5. **Tiêu chí nghiệm thu:** Kho lưu trữ `v1-archive` sạch 100%, kế hoạch chốt đầy đủ và đã push `origin/main` chờ lệnh bắt đầu Phase A.
+- **Gatekeeper Check:** **PASS** (kiểm soát GPIO trống an toàn trên `diagram.json` và chặn đúng các thành phần phình độ phức tạp).
+- **Outcome:** Đã hợp nhất lưu trữ `v1-archive`, chốt kế hoạch tổng thể và đẩy lên GitHub.

@@ -1,0 +1,8 @@
+# Danh sách thư viện Arduino tự động tải trên Wokwi Cloud Build
+PubSubClient
+ArduinoJson
+Adafruit GFX Library
+Adafruit SSD1306
+DHT sensor library
+Adafruit Unified Sensor
+Keypad

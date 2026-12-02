@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique
+  passwordHash String         @map("password_hash")
+  fullName     String         @map("full_name")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  devices      Device[]
+  fcmTokens    UserFcmToken[]
+
+  @@map("users")
+}
+
+model Device {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  deviceCode      String           @unique @map("device_code")
+  mqttUsername    String           @unique @map("mqtt_username")
+  keypadPinHash   String           @map("keypad_pin_hash")
+  relayState      Boolean          @default(false) @map("relay_state")
+  securityArmed   Boolean          @default(true) @map("security_armed")
+  isOnline        Boolean          @default(false) @map("is_online")
+  lastSeenAt      DateTime?        @map("last_seen_at")
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sensorLogs      SensorLog[]
+  accessLogs      AccessLog[]
+  automationRules AutomationRule[]
+
+  @@map("devices")
+}
+
+model SensorLog {
+  id           BigInt   @id @default(autoincrement())
+  deviceId     String   @map("device_id") @db.Uuid
+  temperature  Float
+  humidity     Float
+  pm25         Int
+  soilMoisture Int      @map("soil_moisture")
+  distanceCm   Float    @map("distance_cm")
+  upsVoltage   Float    @map("ups_voltage")
+  door1Open    Boolean  @map("door1_open")
+  door2Open    Boolean  @map("door2_open")
+  recordedAt   DateTime @default(now()) @map("recorded_at")
+  device       Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, recordedAt(sort: Desc)])
+  @@map("sensor_logs")
+}
+
+model AccessLog {
+  id          BigInt   @id @default(autoincrement())
+  deviceId    String   @map("device_id") @db.Uuid
+  eventType   String   @map("event_type")
+  isSuccess   Boolean  @map("is_success")
+  description String
+  createdAt   DateTime @default(now()) @map("created_at")
+  device      Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, createdAt(sort: Desc)])
+  @@map("access_logs")
+}
+
+model AutomationRule {
+  id             String  @id @default(uuid()) @db.Uuid
+  deviceId       String  @map("device_id") @db.Uuid
+  metric         String
+  operator       String
+  thresholdValue Float   @map("threshold_value")
+  actionType     String  @map("action_type")
+  isActive       Boolean @default(true) @map("is_active")
+  device         Device  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("automation_rules")
+}
+
+model UserFcmToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique
+  platform  String
+  isActive  Boolean  @default(true) @map("is_active")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_fcm_tokens")
+}
