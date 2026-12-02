@@ -147,27 +147,31 @@ mobile/
     │
     ├── features/
     │   ├── auth/                    # Đăng nhập JWT, cấu hình Broker & hủy FCM Token khi logout
+    │   ├── controls/                # Phase 3: Ngôi nhà 2.5D SVG, Đèn NeoPixel (Nhóm 1), Rèm Servo (Nhóm 4), Smart Scenes (Nhóm 6)
+    │   │   └── presentation/
+    │   │       ├── components/      # SmartHome25DView.tsx, SmartScenesBar.tsx, SmartLightingCard.tsx, SmartShadeCard.tsx
+    │   │       └── screens/         # ControlsScreen.tsx (width 90%, chia 6/4 phân nền vùng)
     │   ├── dashboard/               # Giám sát cảm biến Real-time, Biểu đồ lịch sử & Điều khiển Relay/Armed
-    │   │   ├── data/                # deviceRepository.ts (latest, history, rules CRUD, control, access-logs, pin)
+    │   │   ├── data/                # deviceRepository.ts (latest, history, rules CRUD, control, scenes, access-logs, pin)
     │   │   ├── domain/              # Entities + resolveMetricRuleThresholds (ngưỡng động DB), Rule metadata, sensorSimulator.ts
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardStore.ts (Mặc định Wokwi LIVE_ONLY + Toast + MQTT alerts/logs sync + Rules CRUD)
+    │   │       ├── viewmodels/      # useDashboardStore.ts (Mặc định Wokwi LIVE_ONLY + Persistence + Controls/Scenes + Toast/MQTT)
     │   │       ├── screens/         # DashboardScreen.tsx (width 90%, chia 6/4 phân nền vùng), SensorChartScreen.tsx (7 kênh + ngưỡng động)
     │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx, DoorSecurityCard.tsx (LWT Lock)
     │   │
-    │   └── security/                # Luật tự động hóa (Phase 1), Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo (Phase 2)
+    │   └── security/                # Luật tự động hóa, Nhật ký ra vào (đánh dấu kiểm tra), Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo
     │       ├── data/
     │       ├── domain/
     │       └── presentation/
     │           ├── components/      # KeypadPinSection.tsx, AccessLogsSection.tsx, AutomationRulesSection.tsx
-    │           └── screens/         # SecurityScreen.tsx, AlertDetailScreen.tsx (ẩn Tắt Relay khi đang tắt), SettingsScreen.tsx (Web Notification perm)
+    │           └── screens/         # SecurityScreen.tsx (chia 6/4), AlertDetailScreen.tsx, SettingsScreen.tsx
     │
-    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + GlobalAlertToast + AlertDetail + Push Listeners)
+    └── navigation/                  # AppNavigator.tsx (5 BottomTabs + Navbar Sự kiện + GlobalAlertToast + AlertDetail + Push Listeners)
 ```
 
 ### Quy chuẩn Thực thi Bắt buộc trên React Native
 
-1. **Giao diện & UX (`1,0đ`):** Tuân thủ chuẩn **Editorial Taste UI** (`.agents/skills/editorial-taste-ui/SKILL.md`: nền `#FAF9F6`/`#FFFFFF`, viền hairline `1px` `#E6E4DD`, chữ `#191919`, xanh `#1A8917`, cam `#FF6719`). Banner trạng thái kép ở đầu Dashboard (`EMQX Broker WSS` + `ESP32 LWT`), `SafetyAlertBanner`, lưới thẻ `SensorCard` 7 chỉ số đổi màu theo ngưỡng (`Gas > 600 ppm`, `PM2.5 > 150 µg/m³`, `UPS < 3.30 V`, `Đất < 30 %`, `Nhiệt độ > 38 °C`, `HC-SR04 < 50 cm`); `DoorSecurityCard` giám sát 2 cửa + công tắc `Armed/Relay` `QoS 1`; `SensorChartScreen` SVG 7 kênh; **Đổi PIN 4 số**, **Nhật ký ra vào (3 bộ lọc)** & **Automation Rules** trên tab `An ninh`; Phase 3 sẽ bổ sung Smart Lighting, Servo, Smart Scenes và Ngôi nhà 2.5D.
+1. **Giao diện & UX (`1,0đ`):** Tuân thủ chuẩn **Editorial Taste UI** (`.agents/skills/editorial-taste-ui/SKILL.md`: nền `#FAF9F6`/`#FFFFFF`, viền hairline `1px` `#E6E4DD`, chữ `#191919`, xanh `#1A8917`, cam `#FF6719`). Banner trạng thái kép ở đầu Dashboard (`EMQX Broker WSS` + `ESP32 LWT`), `SafetyAlertBanner`, lưới thẻ `SensorCard` 7 chỉ số đổi màu theo ngưỡng (`Gas > 600 ppm`, `PM2.5 > 150 µg/m³`, `UPS < 3.30 V`, `Đất < 30 %`, `Nhiệt độ > 38 °C`, `HC-SR04 < 50 cm`); `DoorSecurityCard` giám sát 2 cửa + công tắc `Armed/Relay` `QoS 1`; tab **`Điều khiển`** (Phase 3) trực quan hóa **Ngôi nhà 2.5D SVG**, **Đèn NeoPixel (Dimming + Color Mode)**, **Rèm Servo (0–100%)** và **3 Kịch bản 1 chạm (`HOME`/`AWAY`/`NIGHT`)**; `SensorChartScreen` SVG 7 kênh; **Đổi PIN 4 số**, **Nhật ký ra vào (3 bộ lọc + đánh dấu kiểm tra)** & **Automation Rules** trên tab `An ninh`.
 2. **Kết nối Broker & Pub/Sub (`1,0đ`):** `MqttService` kết nối tới **EMQX Cloud Serverless** qua giao thức **`wss://yfdc22a2.ala.asia-southeast1.emqxsl.com:8084/mqtt`** (bắt buộc bật TLS và gửi kèm tài khoản `homeowner_01`), tự động subscribe `smarthome/ESP32_SH_01/#` ngay sau khi `connect` thành công và đọc ngay thông điệp `Retain` lúc mới mở app.
 3. **Hiển thị & Điều khiển ESP32 (`1,5đ`):** Publish lệnh JSON vào `.../cmd/relay` và `.../cmd/security` với `QoS 1`, hiển thị trạng thái chờ đồng bộ cho tới khi nhận xác nhận từ `.../state/relay` hoặc `.../state/security`.
 4. **Xử lý lỗi & Độ ổn định (`0,5đ`):**

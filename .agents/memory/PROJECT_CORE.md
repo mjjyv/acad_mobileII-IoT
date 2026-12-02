@@ -1,6 +1,6 @@
 # PROJECT_CORE — Nhận thức Cốt lõi Dự án (Living Core Awareness)
 
-> **Cập nhật lần cuối:** 2026-12-02 | **Trạng thái:** Phase 0, Phase 1 và mã nguồn **Phase 2 (`server/`)** đã hoàn tất & kiểm thử E2E thành công với EMQX Cloud + Supabase + Upstash + Firebase; sẵn sàng deploy Render và bước sang **Phase 3 (`mobile/` — React Native 60% điểm)**.
+> **Cập nhật lần cuối:** 2026-12-03 | **Trạng thái:** Phase 0, Phase 1, **Phase 2 (`server/`)** và **Lab 3 — Phases 0, 1, 2, 3 (`mobile/`)** đã hoàn tất & kiểm thử E2E thành công với EMQX Cloud + Supabase + Upstash + React Native Expo; sẵn sàng cho **Lab 3 — Phase 4** và nghiệm thu toàn trình.
 
 ---
 
@@ -57,5 +57,5 @@ Dự án vận hành theo mô hình **Contract-First Hybrid (EMQX MQTTS/WSS + HT
 | **Phase 0** | Monorepo Scaffolding (`.gitignore`, `.env.example`, `docker-compose.yml`, thư mục gốc) | **Hoàn tất** | Đã cập nhật địa chỉ EMQX Cloud Serverless. |
 | **Phase 1** | Edge Firmware (`firmware/sketch.ino`, `diagram.json`, `libraries.txt`, `README.md`) | **Hoàn tất 100% (Public)** | Wokwi Public URL: `https://wokwi.com/projects/482193135723911169`. Đã chạy ổn định với EMQX TLS `:8883`. |
 | **Phase 2 (Phase B)** | Server & Backend (`server/`: Prisma 6 bảng + mở rộng Phase A, MQTT Subscriber, Rule Engine, BullMQ, REST/Swagger) | **Hoàn tất Phase B & Đã Push Supabase** | Đã `db push` + `seed` 4 rules (`gas_ppm > 600`) lên Supabase; hỗ trợ `cmd/light`, `state/light`, `cmd/shade`, `state/shade`, `gasPpm`, Smart Scenes toàn nhà (`HOME/AWAY/NIGHT`) & Pass 100% E2E live trên `:3100`. |
-| **Phase 3 (Lab 3)** | Mobile App (`mobile/`: Expo React Native TS — Clean Arch + MVVM + Editorial Taste UI dựng theo 5 Phase) | **Hoàn tất Nâng cấp Khép kín Pre-Phase 3** | Đã hoàn tất Phase 0, Phase 1, Phase 2 và **Nâng cấp Khép kín Wokwi Single-Source (`note-mobile-02.md`)**: mặc định `ESP32 Wokwi (Thật)` + khóa LWT khi `Offline`, đồng bộ động ngưỡng Luật PostgreSQL lên `SensorCard`/`SafetyAlertBanner`/`SensorChartScreen`, Server `rule-engine` ghi `ACCESS_LOGS` + phát MQTT `.../alerts` (`RULE_TRIGGERED`) + hỗ trợ Expo Push/Firebase FCM 2 kênh (`safety_critical`, `rule_warning`) + `GlobalAlertToast` + Web Notifications + nút `AlertDetail` thông minh. Sẵn sàng **Lab 3 Phase 3**. |
+| **Phase 3 (Lab 3)** | Mobile App (`mobile/`: Expo React Native TS — Clean Arch + MVVM + Editorial Taste UI dựng theo 5 Phase) | **Hoàn tất Lab 3 — Phase 3** | Đã hoàn tất **Phase 0, 1, 2, 3**: Giám sát 7 kênh + Hover SVG + Random Walk/Wokwi Single-Source; An ninh 2 cửa + Keypad + Nhật ký đánh dấu + Luật sửa đầy đủ + Push 3 trạng thái; tab **`Điều khiển` (Phase 3)** gồm **Đèn NeoPixel (Dimming + Color Mode)**, **Rèm/Cổng Servo (0–100%)**, **3 Smart Scenes (`HOME`/`AWAY`/`NIGHT`)** và **Ngôi nhà 2.5D SVG tương tác**. |
 | **Phase 4–5** | Tài liệu, Slide, Video & Kiểm thử E2E (`TC-01..TC-08`) | **Tài liệu `/docs` đã đồng bộ v2.2** | Cần cập nhật 06 URL Public sau khi hoàn tất code & deploy. |

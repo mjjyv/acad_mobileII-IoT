@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -11,6 +12,7 @@ import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { DoorSecurityCard } from '@/features/dashboard/presentation/components/DoorSecurityCard';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import { navigateToControls } from '@/navigation/navigationRef';
 import { AccessLogsSection } from '../components/AccessLogsSection';
 import { AutomationRulesSection } from '../components/AutomationRulesSection';
 import { KeypadPinSection } from '../components/KeypadPinSection';
@@ -90,13 +92,13 @@ export function SecurityScreen() {
   );
 
   const phase3NoteBlock = (
-    <View style={styles.quoteBlock}>
-      <Text style={styles.quoteTitle}>Mở rộng tiếp ở Phase 3 (Nhóm 1, 4, 6 & Ngôi nhà 2.5D)</Text>
+    <TouchableOpacity style={styles.quoteBlock} onPress={navigateToControls}>
+      <Text style={styles.quoteTitle}>Điều khiển Đèn, Rèm, Kịch bản & Ngôi nhà 2.5D ›</Text>
       <Text style={styles.quoteItem}>
-        Điều khiển đèn NeoPixel Dimming/Nhiệt độ màu, Rèm/Cổng Servo 0–100%, 3 Kịch bản 1 chạm
-        (Về nhà / Ra ngoài / Ban đêm) và Mô hình Ngôi nhà Trực quan 2.5D.
+        Chuyển sang tab Điều khiển để chỉnh độ sáng & nhiệt độ màu NeoPixel, kéo Rèm Servo 0–100%
+        và kích hoạt kịch bản Về nhà / Ra ngoài / Ban đêm.
       </Text>
-    </View>
+    </TouchableOpacity>
   );
 
   return (

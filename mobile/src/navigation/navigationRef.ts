@@ -11,6 +11,7 @@ export interface AlertDetailParams {
 
 export type MainTabParamList = {
   Dashboard: undefined;
+  Controls: undefined;
   Charts: { metric?: ChartMetricKey } | undefined;
   Security: undefined;
   Settings: undefined;
@@ -30,6 +31,12 @@ export function navigateToCharts(metric?: ChartMetricKey) {
       screen: 'Charts',
       params: metric ? { metric } : undefined,
     });
+  }
+}
+
+export function navigateToControls() {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('MainTabs', { screen: 'Controls' });
   }
 }
 

@@ -13,6 +13,7 @@ import {
 import { colors, typography } from '@/core/theme/tokens';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { useAuthStore } from '@/features/auth/useAuthStore';
+import { ControlsScreen } from '@/features/controls/presentation/screens/ControlsScreen';
 import { DashboardScreen } from '@/features/dashboard/presentation/screens/DashboardScreen';
 import { SensorChartScreen } from '@/features/dashboard/presentation/screens/SensorChartScreen';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
@@ -33,6 +34,20 @@ function HomeTabIcon({ color }: { color: string }) {
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Path
         d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function ControlsTabIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"
         stroke={color}
         strokeWidth={1.8}
         strokeLinecap="round"
@@ -165,11 +180,12 @@ function MainTabs() {
           },
           tabBarItemStyle: {
             paddingVertical: 2,
+            paddingHorizontal: 0,
           },
           tabBarActiveTintColor: colors.textPrimary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: {
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: '600',
           },
         }}
@@ -180,6 +196,14 @@ function MainTabs() {
           options={{
             title: 'Giám sát',
             tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
+          }}
+        />
+        <Tab.Screen
+          name="Controls"
+          component={ControlsScreen}
+          options={{
+            title: 'Điều khiển',
+            tabBarIcon: ({ color }) => <ControlsTabIcon color={color} />,
           }}
         />
         <Tab.Screen

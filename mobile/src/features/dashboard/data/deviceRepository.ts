@@ -4,6 +4,7 @@ import type {
   AutomationRule,
   CreateRulePayload,
   LightMode,
+  SceneId,
   SensorHistoryPoint,
   SensorTelemetry,
   SmartHomeDevice,
@@ -127,16 +128,48 @@ export const deviceRepository = {
       relayState?: boolean;
       manualOverride?: boolean;
       securityArmed?: boolean;
+      lightOn?: boolean;
+      lightBrightness?: number;
+      lightMode?: LightMode;
+      shadePercent?: number;
     }
   ): Promise<{
     deviceCode: string;
     updatedState: {
       relayState: boolean;
       securityArmed: boolean;
+      light?: {
+        on: boolean;
+        brightness: number;
+        mode: LightMode;
+      };
+      shadePercent?: number;
     };
     syncStatus: string;
   }> {
     const res = await apiClient.post(`/devices/${deviceCode}/control`, payload);
+    return res.data;
+  },
+
+  async runScene(
+    deviceCode: string,
+    sceneId: SceneId
+  ): Promise<{
+    deviceCode: string;
+    sceneId: SceneId;
+    updatedState: {
+      relayState: boolean;
+      securityArmed: boolean;
+      light: {
+        on: boolean;
+        brightness: number;
+        mode: LightMode;
+      };
+      shadePercent: number;
+    };
+    syncStatus: string;
+  }> {
+    const res = await apiClient.post(`/devices/${deviceCode}/scenes/${sceneId}`);
     return res.data;
   },
 

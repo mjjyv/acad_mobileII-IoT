@@ -233,3 +233,17 @@
   - `server/src/services/rule-engine.service.ts#L222-L269` & `server/src/services/mqtt.service.ts#L238-L246` (fallback `HIGH_TEMP` kèm lock atomic `SET ... EX 60 NX` chống race giữa 2 luồng)
   - `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts#L530-L600` & `DashboardScreen.tsx#L85-L94`
 - **Vấn đề kỹ thuật đã giải quyết:** Quan sát timestamp `AccessLog` (`109` & `110` cách nhau `339ms`) cho thấy kiểm tra `get` rồi `set` trên Redis dễ bị race khi 2 gói/tiến trình chạy sát nhau $\rightarrow$ đổi sang `redisCache.set(tempCooldownKey, '1', 'EX', 60, 'NX')`.
+
+
+---
+
+### Lab 3 — Phase 3 (Smart Lighting, Rèm Servo, Smart Scenes & Ngôi nhà 2.5D SVG)
+
+- **Luồng hiệu quả:** Tách feature mới `mobile/src/features/controls/` dựng bằng `react-native-svg` Isometric thuần giúp render sắc nét ở cả Desktop Web lẫn Expo Go iOS/Android mà không cần thư viện WebGL/Three.js nặng nề, dễ gãy trên Metro SDK 54.
+- **Tệp & Tài liệu đã khai thác:**
+  - `server/src/routes/device.routes.ts#L160-L361` (hợp đồng `/control` cho `light*`/`shadePercent` và `/scenes/:sceneId` `HOME`/`AWAY`/`NIGHT`)
+  - `.agents/skills/editorial-taste-ui/SKILL.md#L12-L41` (`zoneClimateBg`, `zoneRulesBg`, `zoneSafetyBg`)
+  - `mobile/src/features/controls/presentation/components/SmartHome25DView.tsx` & `ControlsScreen.tsx`
+- **Vấn đề kỹ thuật đã giải quyết:**
+  1. Polling 5s (`refreshLatest`) ghi đè `lightOn` và `shadePercent` trong chế độ `Mô phỏng` -> đã bảo toàn đủ 6 trường `device` mô phỏng (`relayState`, `securityArmed`, `lightOn`, `lightBrightness`, `lightMode`, `shadePercent`) khi `keepSimulated === true`.
+  2. Trên màn hình hẹp `390px` với 5 Bottom Tabs, cỡ chữ `12px` làm chữ `Điều khiển` bị rút gọn thành `Điều khi...` -> giảm `tabBarLabelStyle.fontSize` xuống `11` và bỏ `paddingHorizontal` trên tab item để hiển thị trọn vẹn.

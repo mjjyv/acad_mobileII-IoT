@@ -10,6 +10,8 @@ import type {
   AutomationRule,
   ChartMetricKey,
   CreateRulePayload,
+  LightMode,
+  SceneId,
   SecurityAlert,
   SensorHistoryPoint,
   SensorTelemetry,
@@ -188,6 +190,47 @@ function appendHistoryPoint(
   return next.length > MAX_TREND_POINTS ? next.slice(next.length - MAX_TREND_POINTS) : next;
 }
 
+const SCENE_PRESETS: Record<
+  SceneId,
+  {
+    label: string;
+    relayState: boolean;
+    securityArmed: boolean;
+    lightOn: boolean;
+    lightBrightness: number;
+    lightMode: LightMode;
+    shadePercent: number;
+  }
+> = {
+  HOME: {
+    label: 'Về nhà',
+    relayState: true,
+    securityArmed: false,
+    lightOn: true,
+    lightBrightness: 100,
+    lightMode: 'WARM',
+    shadePercent: 100,
+  },
+  AWAY: {
+    label: 'Ra ngoài',
+    relayState: false,
+    securityArmed: true,
+    lightOn: false,
+    lightBrightness: 0,
+    lightMode: 'NEUTRAL',
+    shadePercent: 0,
+  },
+  NIGHT: {
+    label: 'Ban đêm',
+    relayState: false,
+    securityArmed: true,
+    lightOn: true,
+    lightBrightness: 25,
+    lightMode: 'WARM',
+    shadePercent: 0,
+  },
+};
+
 interface DashboardStore {
   mqttStatus: MqttConnectionStatus;
   mqttError: string | null;
@@ -209,6 +252,10 @@ interface DashboardStore {
   rulesError: string | null;
   relayPending: boolean;
   armedPending: boolean;
+  lightPending: boolean;
+  shadePending: boolean;
+  scenePending: SceneId | null;
+  activeSceneId: SceneId | null;
   accessLogs: AccessLogItem[];
   logsLoading: boolean;
   logsError: string | null;
@@ -244,6 +291,13 @@ interface DashboardStore {
   removeRule: (deviceCode: string, ruleId: string) => Promise<void>;
   toggleRelay: (nextState: boolean) => Promise<void>;
   toggleSecurityArmed: (nextArmed: boolean) => Promise<void>;
+  updateLight: (params: {
+    lightOn?: boolean;
+    brightness?: number;
+    mode?: LightMode;
+  }) => Promise<void>;
+  updateShade: (shadePercent: number) => Promise<void>;
+  triggerScene: (sceneId: SceneId) => Promise<void>;
   toggleSimulatedDoor: (door: 1 | 2) => void;
   silenceIntrusionAlarm: () => Promise<void>;
   fetchAccessLogs: (deviceCode: string, limit?: number) => Promise<void>;
@@ -283,6 +337,10 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   rulesError: null,
   relayPending: false,
   armedPending: false,
+  lightPending: false,
+  shadePending: false,
+  scenePending: null,
+  activeSceneId: null,
   accessLogs: [],
   logsLoading: false,
   logsError: null,
@@ -462,17 +520,31 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         }
       },
       onLightState: (light) => {
-        set((s) => ({
-          device: {
-            ...s.device,
-            lightOn: light.lightOn,
-            lightBrightness: light.brightness,
-            lightMode: light.mode,
-          },
-        }));
+        set((s) => {
+          if (s.dataSourceMode === 'SIMULATION') {
+            return { lightPending: false };
+          }
+          return {
+            lightPending: false,
+            device: {
+              ...s.device,
+              lightOn: light.lightOn,
+              lightBrightness: light.brightness,
+              lightMode: light.mode,
+            },
+          };
+        });
       },
       onShadeState: (shadePercent) => {
-        set((s) => ({ device: { ...s.device, shadePercent } }));
+        set((s) => {
+          if (s.dataSourceMode === 'SIMULATION') {
+            return { shadePending: false };
+          }
+          return {
+            shadePending: false,
+            device: { ...s.device, shadePercent },
+          };
+        });
       },
       onAlert: (alert) => {
         const nowIso = new Date().toISOString();
@@ -593,6 +665,10 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
                 ...device,
                 relayState: s.device.relayState,
                 securityArmed: s.device.securityArmed,
+                lightOn: s.device.lightOn,
+                lightBrightness: s.device.lightBrightness,
+                lightMode: s.device.lightMode,
+                shadePercent: s.device.shadePercent,
               }
             : device,
           telemetry: keepSimulated ? s.telemetry : (telemetry ?? s.telemetry),
@@ -964,6 +1040,144 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       set({ apiError: extractApiErrorMessage(err) });
     } finally {
       set({ armedPending: false });
+    }
+  },
+
+  updateLight: async ({ lightOn, brightness, mode }) => {
+    const state = get();
+    const nextLightOn = lightOn ?? state.device.lightOn;
+    const nextBrightness = Math.max(
+      0,
+      Math.min(100, Math.round(brightness ?? state.device.lightBrightness))
+    );
+    const nextMode = mode ?? state.device.lightMode;
+
+    if (state.telemetrySource === 'SIMULATED' || state.dataSourceMode === 'SIMULATION') {
+      set((s) => ({
+        activeSceneId: null,
+        device: {
+          ...s.device,
+          lightOn: nextLightOn,
+          lightBrightness: nextBrightness,
+          lightMode: nextMode,
+        },
+      }));
+      return;
+    }
+
+    const deviceCode = state.device.deviceCode;
+    const topics = buildDeviceTopics(deviceCode);
+    set({ lightPending: true, apiError: null, activeSceneId: null });
+    mqttService.publishCommand(
+      topics.cmdLight,
+      { lightOn: nextLightOn, brightness: nextBrightness, mode: nextMode },
+      1
+    );
+
+    try {
+      const res = await deviceRepository.controlDevice(deviceCode, {
+        lightOn: nextLightOn,
+        lightBrightness: nextBrightness,
+        lightMode: nextMode,
+      });
+      set((s) => ({
+        device: {
+          ...s.device,
+          lightOn: res.updatedState.light?.on ?? nextLightOn,
+          lightBrightness: res.updatedState.light?.brightness ?? nextBrightness,
+          lightMode: res.updatedState.light?.mode ?? nextMode,
+        },
+      }));
+      void get().fetchAccessLogs(deviceCode);
+    } catch (err) {
+      set({ apiError: extractApiErrorMessage(err) });
+    } finally {
+      set({ lightPending: false });
+    }
+  },
+
+  updateShade: async (shadePercent) => {
+    const state = get();
+    const clamped = Math.max(0, Math.min(100, Math.round(shadePercent)));
+
+    if (state.telemetrySource === 'SIMULATED' || state.dataSourceMode === 'SIMULATION') {
+      set((s) => ({
+        activeSceneId: null,
+        device: {
+          ...s.device,
+          shadePercent: clamped,
+        },
+      }));
+      return;
+    }
+
+    const deviceCode = state.device.deviceCode;
+    const topics = buildDeviceTopics(deviceCode);
+    set({ shadePending: true, apiError: null, activeSceneId: null });
+    mqttService.publishCommand(topics.cmdShade, { shadePercent: clamped }, 1);
+
+    try {
+      const res = await deviceRepository.controlDevice(deviceCode, {
+        shadePercent: clamped,
+      });
+      set((s) => ({
+        device: {
+          ...s.device,
+          shadePercent: res.updatedState.shadePercent ?? clamped,
+        },
+      }));
+      void get().fetchAccessLogs(deviceCode);
+    } catch (err) {
+      set({ apiError: extractApiErrorMessage(err) });
+    } finally {
+      set({ shadePending: false });
+    }
+  },
+
+  triggerScene: async (sceneId) => {
+    const state = get();
+    const preset = SCENE_PRESETS[sceneId];
+
+    if (state.telemetrySource === 'SIMULATED' || state.dataSourceMode === 'SIMULATION') {
+      set((s) => ({
+        activeSceneId: sceneId,
+        simManualRelayOverride: preset.relayState,
+        relayReason: preset.relayState ? `Kịch bản "${preset.label}" [Mô phỏng]` : null,
+        device: {
+          ...s.device,
+          relayState: preset.relayState,
+          securityArmed: preset.securityArmed,
+          lightOn: preset.lightOn,
+          lightBrightness: preset.lightBrightness,
+          lightMode: preset.lightMode,
+          shadePercent: preset.shadePercent,
+        },
+      }));
+      return;
+    }
+
+    const deviceCode = state.device.deviceCode;
+    set({ scenePending: sceneId, apiError: null });
+    try {
+      const res = await deviceRepository.runScene(deviceCode, sceneId);
+      set((s) => ({
+        activeSceneId: sceneId,
+        relayReason: res.updatedState.relayState ? `Kịch bản "${preset.label}"` : null,
+        device: {
+          ...s.device,
+          relayState: res.updatedState.relayState,
+          securityArmed: res.updatedState.securityArmed,
+          lightOn: res.updatedState.light.on,
+          lightBrightness: res.updatedState.light.brightness,
+          lightMode: res.updatedState.light.mode,
+          shadePercent: res.updatedState.shadePercent,
+        },
+      }));
+      void get().fetchAccessLogs(deviceCode);
+    } catch (err) {
+      set({ apiError: extractApiErrorMessage(err) });
+    } finally {
+      set({ scenePending: null });
     }
   },
 

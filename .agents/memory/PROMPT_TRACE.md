@@ -349,3 +349,22 @@
 4. **Ràng buộc bất biến:** Không nhúng UUID `eas.projectId` giả vào `app.json`; không để Server & Firmware lặp cảnh báo kép `HIGH_TEMP`; giữ `editorial-taste-ui`.
 5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` exit `0`; Wokwi `44.7 °C` tự ghi `HIGH_TEMP` vào `AccessLog`, hiển thị trên `An ninh`, và `Cài đặt` hiện `Push nền điện thoại` sạch với `0` lỗi console.
 6. **Quyết định xử lý:** Đã triển khai, kiểm chứng và push lên `origin/main`; nhắc người dùng chạy `npx eas init` 1 lần và copy `sketch.ino` mới lên Wokwi nếu cần.
+
+
+---
+
+## [TRACE-29] 2026-12-03 — Lập kế hoạch & Triển khai Toàn diện Lab 3 — Phase 3 (Smart Lighting, Servo Shade, Smart Scenes & Ngôi nhà 2.5D SVG)
+
+1. **Mục tiêu gốc:** Lên kế hoạch và triển khai toàn diện **Lab 3 — Phase 3** cho `mobile/` bao gồm: Nhóm 1 (Đèn thông minh NeoPixel RGB Dimming + Color Mode), Nhóm 4 (Rèm / Cổng Servo 0–100%), Nhóm 6 (3 Kịch bản 1 chạm `HOME`, `AWAY`, `NIGHT`) và Mô hình Ngôi nhà Trực quan 2.5D SVG tương tác.
+2. **Đặc tả chuẩn hóa:**
+   - **Data & ViewModel (`deviceRepository.ts`, `useDashboardStore.ts`):** Mở rộng `controlDevice()` hỗ trợ `lightOn`, `lightBrightness`, `lightMode`, `shadePercent` và bổ sung `runScene(deviceCode, sceneId)`; thêm `updateLight`, `updateShade`, `triggerScene` vào `useDashboardStore.ts` (hỗ trợ cả Wokwi Live QoS 1/REST lẫn chế độ Mô phỏng, kèm bảo toàn `light*` & `shadePercent` trong `refreshLatest` khi `keepSimulated = true`).
+   - **UI Feature `mobile/src/features/controls/presentation/`:**
+     - `SmartHome25DView.tsx`: SVG Isometric 2.5D cutaway phản chiếu thời gian thực ánh sáng/nón sáng NeoPixel (`WARM`/`NEUTRAL`/`COOL` × brightness), rèm Servo (`0..100%`, góc `0°..180°`), 2 cửa Hall (đổi màu đỏ khi xâm nhập), Relay `GPIO 23`, 2 nút chạm nhanh và dải chỉ số live.
+     - `SmartScenesBar.tsx`: 3 kịch bản 1 chạm `Về nhà (HOME)`, `Ra ngoài (AWAY)`, `Ban đêm (NIGHT)` kèm feedback banner inline.
+     - `SmartLightingCard.tsx` & `SmartShadeCard.tsx`: công tắc nguồn, bước chỉnh `-10% / +10%`, preset `0–100%`, chọn 3 tông màu và khóa an toàn khi LWT Offline.
+     - `ControlsScreen.tsx`: bố cục `width: '90%'` chia `6/4` (`zoneHouse` + `zoneScenes` bên trái, `zoneActuators` bên phải) theo `editorial-taste-ui`.
+   - **Navigation & Parity:** Đăng ký tab thứ 5 `Điều khiển` (`ControlsTabIcon`, `fontSize: 11`) trong `AppNavigator.tsx` & `navigationRef.ts`; cập nhật thẻ liên kết sang `Điều khiển` trong `SecurityScreen.tsx`; đồng bộ `docs/05-uml-react-native-arch.md` và `.agents/memory/PROJECT_CORE.md`.
+3. **Phân hệ chịu tác động:** `mobile/src/features/controls/`, `mobile/src/features/dashboard/`, `mobile/src/features/security/`, `mobile/src/navigation/`, `docs/05-uml-react-native-arch.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Khớp 100% payload backend `/devices/:code/control`, `/devices/:code/scenes/:sceneId` và 2 topic `cmd/light`, `cmd/shade`; giữ `editorial-taste-ui` và `0` lỗi console trên Web & Mobile.
+5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đạt `0` lỗi; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass toàn bộ tương tác Đèn/Rèm/Scenes/2.5D SVG/5 Bottom Tabs (không bị cắt chữ `Điều khiển`, không bị polling đè sau 7s) với `0` lỗi console.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ, đồng bộ tài liệu và push lên `origin/main`.
