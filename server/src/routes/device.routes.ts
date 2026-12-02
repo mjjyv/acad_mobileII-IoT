@@ -7,7 +7,10 @@ import { env } from '../config/env';
 import { requireAuth } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/error.middleware';
 import { mqttService } from '../services/mqtt.service';
-import { clearRuleEvaluationCache } from '../services/rule-engine.service';
+import {
+  clearRuleEvaluationCache,
+  evaluateLatestSnapshotForDevice,
+} from '../services/rule-engine.service';
 
 export const deviceRouter = Router();
 
@@ -390,6 +393,9 @@ deviceRouter.post('/devices/:code/rules', async (req, res, next) => {
     const rule = await prisma.automationRule.create({
       data: { deviceId: device.id, ...body },
     });
+    if (rule.isActive) {
+      await evaluateLatestSnapshotForDevice(device, mqttService.publishCommand);
+    }
     res.status(201).json(rule);
   } catch (err) {
     next(err);
@@ -413,6 +419,9 @@ deviceRouter.put('/devices/:code/rules/:ruleId', async (req, res, next) => {
       data: body,
     });
     await clearRuleEvaluationCache(updated.id);
+    if (updated.isActive) {
+      await evaluateLatestSnapshotForDevice(device, mqttService.publishCommand);
+    }
     res.json(updated);
   } catch (err) {
     next(err);

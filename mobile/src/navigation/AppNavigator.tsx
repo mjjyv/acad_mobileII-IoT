@@ -209,12 +209,13 @@ function MainTabs() {
 
 export function AppNavigator() {
   const { hydrated, accessToken, hydrate } = useAuthStore();
+  const { prefsHydrated, hydratePrefs } = useDashboardStore();
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void Promise.all([hydrate(), hydratePrefs()]);
+  }, [hydrate, hydratePrefs]);
 
-  if (!hydrated) {
+  if (!hydrated || !prefsHydrated) {
     return (
       <View
         style={{

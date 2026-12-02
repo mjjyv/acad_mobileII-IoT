@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { DoorSecurityCard } from '@/features/dashboard/presentation/components/DoorSecurityCard';
@@ -9,11 +16,15 @@ import { AutomationRulesSection } from '../components/AutomationRulesSection';
 import { KeypadPinSection } from '../components/KeypadPinSection';
 
 export function SecurityScreen() {
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideSplit = windowWidth >= 900;
+
   const { deviceCode } = useAuthStore();
   const {
     device,
     telemetry,
     telemetrySource,
+    relayReason,
     rulesLoading,
     logsLoading,
     armedPending,
@@ -22,6 +33,8 @@ export function SecurityScreen() {
     fetchAccessLogs,
     toggleSecurityArmed,
     toggleRelay,
+    toggleSimulatedDoor,
+    silenceIntrusionAlarm,
   } = useDashboardStore();
 
   const refreshAll = useCallback(() => {
@@ -32,10 +45,64 @@ export function SecurityScreen() {
     refreshAll();
   }, [refreshAll]);
 
+  const isSimulated = telemetrySource === 'SIMULATED';
+
+  const doorSecurityBlock = (
+    <View style={styles.sectionBlock}>
+      <DoorSecurityCard
+        door1Open={telemetry?.door1Open ?? false}
+        door2Open={telemetry?.door2Open ?? false}
+        securityArmed={device.securityArmed}
+        relayState={device.relayState}
+        armedPending={armedPending}
+        relayPending={relayPending}
+        controlsDisabled={!device.isOnline && !isSimulated}
+        isSimulated={isSimulated}
+        relayReason={relayReason}
+        onToggleArmed={(val) => void toggleSecurityArmed(val)}
+        onToggleRelay={(val) => void toggleRelay(val)}
+        onToggleSimulatedDoor={toggleSimulatedDoor}
+        onSilenceIntrusion={() => void silenceIntrusionAlarm()}
+      />
+    </View>
+  );
+
+  const edgeCardBlock = (
+    <View style={styles.edgeCard}>
+      <Text style={styles.edgeTitle}>Cơ chế an toàn tại mạch ESP32 (Read-only)</Text>
+      <Text style={styles.edgeSub}>
+        Chạy độc lập trên chip ESP32 kể cả khi mất Wi-Fi. Để tùy chỉnh ngưỡng linh hoạt, hãy chỉnh
+        Luật tự động hóa ở trên.
+      </Text>
+      <View style={styles.edgeRow}>
+        <Text style={styles.edgeLabel}>Bơm tưới cây (GPIO 34 → Relay 23)</Text>
+        <Text style={styles.edgeValue}>{'Bật < 30% · Tắt ≥ 45%'}</Text>
+      </View>
+      <View style={styles.edgeRow}>
+        <Text style={styles.edgeLabel}>Cảnh báo rò rỉ Gas / Khói (MQ2 VP)</Text>
+        <Text style={styles.edgeValue}>{'> 600 ppm (hồi ≤ 450)'}</Text>
+      </View>
+      <View style={[styles.edgeRow, styles.rowLast]}>
+        <Text style={styles.edgeLabel}>Cửa sổ làm nguội Push Server (Upstash)</Text>
+        <Text style={styles.edgeValue}>60 giây / luật</Text>
+      </View>
+    </View>
+  );
+
+  const phase3NoteBlock = (
+    <View style={styles.quoteBlock}>
+      <Text style={styles.quoteTitle}>Mở rộng tiếp ở Phase 3 (Nhóm 1, 4, 6 & Ngôi nhà 2.5D)</Text>
+      <Text style={styles.quoteItem}>
+        Điều khiển đèn NeoPixel Dimming/Nhiệt độ màu, Rèm/Cổng Servo 0–100%, 3 Kịch bản 1 chạm
+        (Về nhà / Ra ngoài / Ban đêm) và Mô hình Ngôi nhà Trực quan 2.5D.
+      </Text>
+    </View>
+  );
+
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, isWideSplit && styles.containerWide]}
       refreshControl={
         <RefreshControl
           refreshing={rulesLoading || logsLoading}
@@ -55,49 +122,29 @@ export function SecurityScreen() {
         </Text>
       </View>
 
-      <View style={styles.sectionBlock}>
-        <DoorSecurityCard
-          door1Open={telemetry?.door1Open ?? false}
-          door2Open={telemetry?.door2Open ?? false}
-          securityArmed={device.securityArmed}
-          relayState={device.relayState}
-          armedPending={armedPending}
-          relayPending={relayPending}
-          controlsDisabled={!device.isOnline && telemetrySource !== 'SIMULATED'}
-          onToggleArmed={(val) => void toggleSecurityArmed(val)}
-          onToggleRelay={(val) => void toggleRelay(val)}
-        />
-      </View>
-
-      <KeypadPinSection />
-
-      <AccessLogsSection />
-
-      <AutomationRulesSection />
-
-      <View style={styles.edgeCard}>
-        <Text style={styles.edgeTitle}>Cơ chế tự động tại thiết bị biên (ESP32 Hysteresis)</Text>
-        <View style={styles.edgeRow}>
-          <Text style={styles.edgeLabel}>Bơm tưới cây (GPIO 34 → Relay 23)</Text>
-          <Text style={styles.edgeValue}>{'Bật < 30% · Tắt ≥ 45%'}</Text>
+      {isWideSplit ? (
+        <View style={styles.splitRow}>
+          <View style={styles.leftCol}>
+            {doorSecurityBlock}
+            <KeypadPinSection />
+            <AccessLogsSection />
+          </View>
+          <View style={styles.rightCol}>
+            <AutomationRulesSection />
+            {edgeCardBlock}
+            {phase3NoteBlock}
+          </View>
         </View>
-        <View style={styles.edgeRow}>
-          <Text style={styles.edgeLabel}>Cảnh báo rò rỉ Gas / Khói (MQ2 VP)</Text>
-          <Text style={styles.edgeValue}>{'> 600 ppm (hồi ≤ 450)'}</Text>
-        </View>
-        <View style={[styles.edgeRow, styles.rowLast]}>
-          <Text style={styles.edgeLabel}>Cửa sổ làm nguội Push Server (Upstash)</Text>
-          <Text style={styles.edgeValue}>60 giây / luật</Text>
-        </View>
-      </View>
-
-      <View style={styles.quoteBlock}>
-        <Text style={styles.quoteTitle}>Mở rộng tiếp ở Phase 3 (Nhóm 1, 4, 6 & Ngôi nhà 2.5D)</Text>
-        <Text style={styles.quoteItem}>
-          Điều khiển đèn NeoPixel Dimming/Nhiệt độ màu, Rèm/Cổng Servo 0–100%, 3 Kịch bản 1 chạm
-          (Về nhà / Ra ngoài / Ban đêm) và Mô hình Ngôi nhà Trực quan 2.5D.
-        </Text>
-      </View>
+      ) : (
+        <>
+          {doorSecurityBlock}
+          <KeypadPinSection />
+          <AutomationRulesSection />
+          {edgeCardBlock}
+          <AccessLogsSection />
+          {phase3NoteBlock}
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -107,9 +154,25 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     paddingBottom: 40,
-    maxWidth: 760,
     width: '100%',
     alignSelf: 'center',
+  },
+  containerWide: {
+    width: '90%',
+    maxWidth: 1320,
+  },
+  splitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.lg,
+  },
+  leftCol: {
+    flex: 6,
+    minWidth: 0,
+  },
+  rightCol: {
+    flex: 4,
+    minWidth: 0,
   },
   editorialHeader: { marginBottom: spacing.lg },
   metaLine: {
@@ -146,13 +209,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
+    marginBottom: 4,
+  },
+  edgeSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 17,
     marginBottom: 8,
   },
   edgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     gap: 12,

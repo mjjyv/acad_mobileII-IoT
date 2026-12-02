@@ -54,6 +54,7 @@ export function DashboardScreen() {
     rules,
     relayPending,
     armedPending,
+    relayReason,
     isFetchingLatest,
     apiError,
     initRealtime,
@@ -64,6 +65,8 @@ export function DashboardScreen() {
     triggerManualSpike,
     toggleRelay,
     toggleSecurityArmed,
+    toggleSimulatedDoor,
+    silenceIntrusionAlarm,
   } = useDashboardStore();
 
   const [hoveredZone, setHoveredZone] = useState<'climate' | 'safety' | null>(null);
@@ -390,8 +393,12 @@ export function DashboardScreen() {
                 armedPending={armedPending}
                 relayPending={relayPending}
                 controlsDisabled={hardwareLocked}
+                isSimulated={telemetrySource === 'SIMULATED'}
+                relayReason={relayReason}
                 onToggleArmed={(val) => void toggleSecurityArmed(val)}
                 onToggleRelay={(val) => void toggleRelay(val)}
+                onToggleSimulatedDoor={toggleSimulatedDoor}
+                onSilenceIntrusion={() => void silenceIntrusionAlarm()}
               />
             </View>
 

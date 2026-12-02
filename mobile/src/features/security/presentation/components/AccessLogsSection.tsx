@@ -8,10 +8,14 @@ import {
 } from 'react-native';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
-import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import {
+  useDashboardStore,
+  type LogFilter,
+} from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
 import { navigateToAlertDetail } from '@/navigation/navigationRef';
 
-type LogFilter = 'ALL' | 'SECURITY' | 'CONTROL';
+const COMPACT_LOG_LIMIT = 5;
+const EXPANDED_LOG_LIMIT = 20;
 
 const FILTER_OPTIONS: { key: LogFilter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
@@ -21,12 +25,13 @@ const FILTER_OPTIONS: { key: LogFilter; label: string }[] = [
 
 export function AccessLogsSection() {
   const { deviceCode } = useAuthStore();
-  const { accessLogs, logsLoading, logsError, fetchAccessLogs } = useDashboardStore();
-  const [filter, setFilter] = useState<LogFilter>('ALL');
+  const { accessLogs, logsLoading, logsError, logFilter, fetchAccessLogs, setLogFilter } =
+    useDashboardStore();
+  const [expanded, setExpanded] = useState(false);
 
   const filteredLogs = useMemo(() => {
-    if (filter === 'ALL') return accessLogs;
-    if (filter === 'CONTROL') {
+    if (logFilter === 'ALL') return accessLogs;
+    if (logFilter === 'CONTROL') {
       return accessLogs.filter(
         (item) => item.eventType === 'REMOTE_CTRL' || item.eventType === 'SCENE_RUN'
       );
@@ -34,7 +39,11 @@ export function AccessLogsSection() {
     return accessLogs.filter(
       (item) => item.eventType !== 'REMOTE_CTRL' && item.eventType !== 'SCENE_RUN'
     );
-  }, [accessLogs, filter]);
+  }, [accessLogs, logFilter]);
+
+  const cappedLogs = filteredLogs.slice(0, EXPANDED_LOG_LIMIT);
+  const visibleLogs = expanded ? cappedLogs : cappedLogs.slice(0, COMPACT_LOG_LIMIT);
+  const hiddenCount = Math.max(0, cappedLogs.length - COMPACT_LOG_LIMIT);
 
   return (
     <View style={styles.wrapper}>
@@ -55,12 +64,12 @@ export function AccessLogsSection() {
 
       <View style={styles.filterRow}>
         {FILTER_OPTIONS.map((opt) => {
-          const active = filter === opt.key;
+          const active = logFilter === opt.key;
           return (
             <TouchableOpacity
               key={opt.key}
               style={[styles.filterChip, active && styles.filterChipActive]}
-              onPress={() => setFilter(opt.key)}
+              onPress={() => setLogFilter(opt.key)}
             >
               <Text style={[styles.filterText, active && styles.filterTextActive]}>
                 {opt.label}
@@ -79,46 +88,60 @@ export function AccessLogsSection() {
       <View style={styles.listCard}>
         {logsLoading && accessLogs.length === 0 ? (
           <ActivityIndicator color={colors.textPrimary} style={styles.loader} />
-        ) : filteredLogs.length === 0 ? (
+        ) : visibleLogs.length === 0 ? (
           <Text style={styles.emptyText}>Chưa có bản ghi nhật ký phù hợp bộ lọc đã chọn.</Text>
         ) : (
-          filteredLogs.slice(0, 20).map((item, idx) => {
-            const visibleCount = Math.min(filteredLogs.length, 20);
-            const severity = item.isSuccess ? 'INFO' : 'CRITICAL';
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.logRow, idx === visibleCount - 1 && styles.rowLast]}
-                onPress={() =>
-                  navigateToAlertDetail({
-                    alertType: item.eventType,
-                    severity,
-                    message: item.description,
-                    createdAt: item.createdAt,
-                    deviceCode,
-                  })
-                }
-              >
-                <View style={styles.logMain}>
-                  <View style={styles.logTop}>
-                    <Text
-                      style={[
-                        styles.eventType,
-                        !item.isSuccess && { color: colors.danger },
-                      ]}
-                    >
-                      {item.eventType}
-                    </Text>
-                    <Text style={styles.timeText}>
-                      {new Date(item.createdAt).toLocaleString()}
+          <>
+            {visibleLogs.map((item, idx) => {
+              const isLastRow = idx === visibleLogs.length - 1 && hiddenCount === 0;
+              const severity = item.isSuccess ? 'INFO' : 'CRITICAL';
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.logRow, isLastRow && styles.rowLast]}
+                  onPress={() =>
+                    navigateToAlertDetail({
+                      alertType: item.eventType,
+                      severity,
+                      message: item.description,
+                      createdAt: item.createdAt,
+                      deviceCode,
+                    })
+                  }
+                >
+                  <View style={styles.logMain}>
+                    <View style={styles.logTop}>
+                      <Text
+                        style={[
+                          styles.eventType,
+                          !item.isSuccess && { color: colors.danger },
+                        ]}
+                      >
+                        {item.eventType}
+                      </Text>
+                      <Text style={styles.timeText}>
+                        {new Date(item.createdAt).toLocaleString()}
+                      </Text>
+                    </View>
+                    <Text style={styles.description} numberOfLines={2}>
+                      {item.description}
                     </Text>
                   </View>
-                  <Text style={styles.description}>{item.description}</Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </TouchableOpacity>
+              );
+            })}
+            {hiddenCount > 0 ? (
+              <TouchableOpacity
+                style={styles.expandBtn}
+                onPress={() => setExpanded((prev) => !prev)}
+              >
+                <Text style={styles.expandBtnText}>
+                  {expanded ? 'Thu gọn danh sách' : `Xem thêm (${hiddenCount} bản ghi gần đây)`}
+                </Text>
               </TouchableOpacity>
-            );
-          })
+            ) : null}
+          </>
         )}
       </View>
     </View>
@@ -221,9 +244,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 13,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  expandBtn: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  expandBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
   rowLast: {
     borderBottomWidth: 0,

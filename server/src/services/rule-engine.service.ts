@@ -73,6 +73,37 @@ export async function clearRuleEvaluationCache(ruleId: string): Promise<void> {
   ]);
 }
 
+/**
+ * Evaluates all active rules right after a rule is created/updated so a user
+ * lowering a threshold below the current sensor reading sees immediate feedback.
+ */
+export async function evaluateLatestSnapshotForDevice(
+  device: Device,
+  publishCommand: PublishCommandFn
+): Promise<void> {
+  if (!device.isOnline) return;
+
+  const latest = await prisma.sensorLog.findFirst({
+    where: { deviceId: device.id },
+    orderBy: { recordedAt: 'desc' },
+  });
+  if (!latest) return;
+
+  await evaluateTelemetryRules(
+    device,
+    {
+      temperature: latest.temperature,
+      humidity: latest.humidity,
+      pm25: latest.pm25,
+      soilMoisture: latest.soilMoisture,
+      distanceCm: latest.distanceCm,
+      upsVoltage: latest.upsVoltage,
+      gasPpm: latest.gasPpm,
+    },
+    publishCommand
+  );
+}
+
 export async function evaluateTelemetryRules(
   device: Device,
   sensors: TelemetrySensorsInput,

@@ -296,17 +296,19 @@ void TaskFastIO(void* pvParameters) {
         Serial.println("[RELAY] Auto relock after 5s");
       }
 
-      // Phát hiện mở cửa trái phép cho cả 2 cửa khi đang Armed
+      // Phát hiện mở cửa trái phép cho cả 2 cửa khi đang Armed -> kích Relay còi/đèn
       if (g_state.securityArmed) {
         if (d1 && !lastDoor1) {
+          applyRelayLocked(true, true);
           enqueueAlert("INTRUSION", "CRITICAL", "Canh bao: Cua chinh (Hall 1) mo trai phep!");
           setOledBannerLocked("ALERT: DOOR 1 OPEN!", 3000);
-          Serial.println("[ALERT] Intrusion detected on Door 1");
+          Serial.println("[ALERT] Intrusion detected on Door 1 -> Relay Alarm ON");
         }
         if (d2 && !lastDoor2) {
+          applyRelayLocked(true, true);
           enqueueAlert("INTRUSION", "CRITICAL", "Canh bao: Cua so (Hall 2) mo trai phep!");
           setOledBannerLocked("ALERT: DOOR 2 OPEN!", 3000);
-          Serial.println("[ALERT] Intrusion detected on Door 2");
+          Serial.println("[ALERT] Intrusion detected on Door 2 -> Relay Alarm ON");
         }
       }
 

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,8 @@ import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
 
+type SaveFeedback = { kind: 'success' | 'error'; text: string } | null;
+
 export function SettingsScreen() {
   const { user, deviceCode, apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, updateSettings, logout } =
     useAuthStore();
@@ -31,6 +32,7 @@ export function SettingsScreen() {
   const [userInput, setUserInput] = useState(mqttUser);
   const [passInput, setPassInput] = useState(mqttPass);
   const [codeInput, setCodeInput] = useState(deviceCode);
+  const [saveFeedback, setSaveFeedback] = useState<SaveFeedback>(null);
   const [webNotifPerm, setWebNotifPerm] = useState<WebPermissionStatus>(() =>
     getWebNotificationPermission()
   );
@@ -49,13 +51,17 @@ export function SettingsScreen() {
   }, [apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode]);
 
   const handleSave = async () => {
+    setSaveFeedback(null);
     const parsed = brokerConfigSchema.safeParse({
       apiBaseUrl: apiInput,
       wsUrl: wsInput,
       username: userInput,
     });
     if (!parsed.success) {
-      Alert.alert('Cấu hình không hợp lệ', parsed.error.issues[0]?.message);
+      setSaveFeedback({
+        kind: 'error',
+        text: parsed.error.issues[0]?.message || 'Cấu hình kết nối không hợp lệ.',
+      });
       return;
     }
 
@@ -77,7 +83,10 @@ export function SettingsScreen() {
       deviceCode: cleanCode,
     });
 
-    Alert.alert('Đã lưu', 'Đã cập nhật cấu hình và gửi yêu cầu kết nối lại MQTT Broker.');
+    setSaveFeedback({
+      kind: 'success',
+      text: `Đã lưu cấu hình (${cleanCode}) và gửi yêu cầu kết nối lại EMQX Cloud.`,
+    });
   };
 
   return (
@@ -187,6 +196,24 @@ export function SettingsScreen() {
           onChangeText={setCodeInput}
           autoCapitalize="characters"
         />
+
+        {saveFeedback ? (
+          <View
+            style={[
+              styles.feedbackBanner,
+              saveFeedback.kind === 'error' ? styles.feedbackError : styles.feedbackSuccess,
+            ]}
+          >
+            <Text
+              style={[
+                styles.feedbackText,
+                { color: saveFeedback.kind === 'error' ? colors.danger : colors.success },
+              ]}
+            >
+              {saveFeedback.text}
+            </Text>
+          </View>
+        ) : null}
 
         <TouchableOpacity style={styles.primaryBtn} onPress={() => void handleSave()}>
           <Text style={styles.primaryBtnText}>Lưu & Kết nối lại</Text>
@@ -333,6 +360,26 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingVertical: 13,
     alignItems: 'center',
+  },
+  feedbackBanner: {
+    marginTop: spacing.md,
+    borderRadius: radius.sm,
+    borderLeftWidth: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  feedbackSuccess: {
+    backgroundColor: colors.successBg,
+    borderLeftColor: colors.success,
+  },
+  feedbackError: {
+    backgroundColor: colors.dangerBg,
+    borderLeftColor: colors.danger,
+  },
+  feedbackText: {
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   primaryBtnText: { color: colors.surface, fontWeight: '700', fontSize: 14 },
   testPushBtn: {

@@ -193,3 +193,16 @@
   - `mobile/src/core/network/mqttService.ts#L131-L133`, `#L277-L282` (`topics.wildcard` & `mqttAlertSchema`)
   - `server/src/services/rule-engine.service.ts#L120-L150` (`RULE_TRIGGERED` -> DB log + EMQX `alerts` + `enqueuePushAlert`)
 - **Vấn đề kỹ thuật đã giải quyết:** Trên iPhone có Dynamic Island/Notch, `top: 12` cố định làm toast che mất đồng hồ/tai thỏ -> chuyển sang `top: Math.max(insets.top, 8) + 6` dưới `SafeAreaProvider` (`mobile/App.tsx#L8`).
+
+
+---
+
+### Hoàn thiện Đánh giá Luật tức thì, Giả lập Cửa/Xâm nhập & Trang `An ninh` 6/4
+
+- **Luồng hiệu quả:** Phân tách rõ hai cơ chế: *Luật tự động hóa Cloud* (tùy chỉnh qua app, đánh giá ngay sau `POST/PUT /rules` trên Server và cục bộ ở chế độ `Mô phỏng`) vs *Cơ chế an toàn biên ESP32* (cố định trên MCU khi mất mạng, đặt ở thẻ `Read-only` bên dưới Luật trên cột `4/10` của `SecurityScreen`).
+- **Tệp & Dòng đã khai thác:**
+  - `server/src/services/rule-engine.service.ts#L78-L101` & `server/src/routes/device.routes.ts#L396-L426` (`evaluateLatestSnapshotForDevice`)
+  - `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts#L86-L157`, `#L456-L654` (`evaluateLocalSimulationRules`, `toggleSimulatedDoor`, `silenceIntrusionAlarm`, `hydratePrefs`)
+  - `mobile/src/features/security/presentation/screens/SecurityScreen.tsx#L99-L120` (bố cục `6/4` `isWideSplit`) & `AccessLogsSection.tsx#L19-L135` (thu gọn `5` dòng)
+  - `firmware/sketch.ino#L299-L312` (`applyRelayLocked(true, true)` khi `INTRUSION`)
+- **Vấn đề kỹ thuật đã phòng ngừa:** Trong `stepSimulation`, vòng lặp Random Walk của độ ẩm đất (`≥ 45%`) sẽ tự tắt Relay bơm, có thể vô tình tắt còi báo động mô phỏng nếu người dùng đang test xâm nhập -> đã giữ `simRelayState = true` khi `(door1Open || door2Open) && securityArmed`, và bảo toàn trạng thái `relayState`/`securityArmed` mô phỏng trong `refreshLatest`/`onTelemetry`.

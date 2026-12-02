@@ -299,3 +299,19 @@
 4. **Ràng buộc bất biến:** Không nhúng UUID `eas.projectId` giả vào `mobile/app.json`; không làm sập runtime nếu trình duyệt chặn `AudioContext` trước khi người dùng tương tác; giữ nguyên kiến trúc EMQX + BullMQ + Editorial Taste UI.
 5. **Tiêu chí nghiệm thu:** `(cd server && npm run typecheck)` và `(cd mobile && npx tsc --noEmit)` đều đạt `0` lỗi; kiểm tra Web UI (`1366x860` & `390x844`) với `Gây đột biến ngay` hiển thị `GlobalAlertToast` gọn gàng, `0` lỗi console.
 6. **Quyết định xử lý:** Đã triển khai, kiểm chứng và đẩy `origin/main`; hướng dẫn người dùng chạy `npx eas init` nếu muốn test Remote Push ở trạng thái đóng app hẳn (Killed) trên Expo Go iOS.
+
+
+---
+
+## [TRACE-26] 2026-12-02 — Đánh giá Luật tức thì, Lưu trạng thái trang, Giả lập Cửa/Báo động Xâm nhập & Bố cục `An ninh` 6/4
+
+1. **Mục tiêu gốc:** Khắc phục tình trạng chỉnh luật dưới ngưỡng hiện tại không báo ngay, lưu bền vững các tùy chọn giao diện khi reload, hoàn thiện trải nghiệm Cửa & Báo động xâm nhập + làm rõ vai trò `Relay đa năng (GPIO 23)`, bố cục trang `An ninh` tỷ lệ `6/4` gọn gàng, và làm rõ vai trò `Cơ chế an toàn tại mạch ESP32 (Read-only)`.
+2. **Đặc tả chuẩn hóa:**
+   - **Backend (`server/`):** `evaluateLatestSnapshotForDevice()` trong `rule-engine.service.ts` được gọi ngay sau `POST/PUT /devices/:code/rules` (`device.routes.ts`) khi thiết bị đang Online và luật `isActive = true`.
+   - **Mobile Store & Persistence (`mobile/`):** `useDashboardStore.ts` lưu/khôi phục `smarthome_ui_prefs_v1` (`dataSourceMode`, `autoSpikesEnabled`, `logFilter`) qua `AsyncStorage` (hydrate song song với `useAuthStore` trong `AppNavigator.tsx`); bổ sung `evaluateLocalSimulationRules` (cooldown 60s cục bộ, reset khi `addRule`/`editRule`); thêm `toggleSimulatedDoor(1 | 2)`, `silenceIntrusionAlarm()`, và `relayReason`.
+   - **Settings & Security UI:** `SettingsScreen.tsx` dùng inline Editorial banner thay `Alert.alert`; `DoorSecurityCard.tsx` thêm nút `Mở/Đóng [Mô phỏng]` khi `isSimulated`, banner `BÁO ĐỘNG XÂM NHẬP` + nút `Tắt báo động & Disarm`, và hiển thị `relayReason`; `SecurityScreen.tsx` chuyển bố cục `90%` chia `6/4` (`DoorSecurityCard` + `KeypadPinSection` + `AccessLogsSection` ở cột trái; `AutomationRulesSection` + `EdgeAutomationCard (Read-only)` ở cột phải); `AccessLogsSection.tsx` thu gọn mặc định 5 dòng + nút `Xem thêm` / `Thu gọn` và dùng `logFilter` bền vững.
+   - **Firmware (`firmware/sketch.ino`):** Kích `applyRelayLocked(true, true)` trong `TaskFastIO` khi phát hiện mở cửa trái phép lúc `securityArmed == true`.
+3. **Phân hệ chịu tác động:** `server/src/`, `mobile/src/`, `firmware/sketch.ino`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Không biến cảm biến từ cửa thành nút điều khiển phần cứng thật; giữ nguyên 13 topic MQTT chuẩn và không mở thêm MQTT config cho Hysteresis biên; giữ `editorial-taste-ui`.
+5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đạt `0` lỗi; E2E trên `http://localhost:8081/` (`1366x860` & `390x844`) pass hoàn toàn với `0` lỗi console.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ không rollback; commit & push `origin/main`.
