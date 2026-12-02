@@ -13,6 +13,7 @@ export function SecurityScreen() {
   const {
     device,
     telemetry,
+    telemetrySource,
     rulesLoading,
     logsLoading,
     armedPending,
@@ -62,6 +63,7 @@ export function SecurityScreen() {
           relayState={device.relayState}
           armedPending={armedPending}
           relayPending={relayPending}
+          controlsDisabled={!device.isOnline && telemetrySource !== 'SIMULATED'}
           onToggleArmed={(val) => void toggleSecurityArmed(val)}
           onToggleRelay={(val) => void toggleRelay(val)}
         />

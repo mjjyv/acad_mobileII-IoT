@@ -169,3 +169,13 @@
   - `server/src/routes/notification.routes.ts#L13-L45` (`POST/DELETE /notifications/token`)
   - `mobile/node_modules/expo-notifications/build/Notifications.types.d.ts#L601-L609` (`shouldShowBanner`, `shouldShowList`)
 - **Vấn đề kỹ thuật đã giải quyết:** Đặt `DoorSecurityCard` ngay dưới `safetyZone` (cột `4/10`) với `zIndex: 1` giúp giữ nguyên vị trí nổi trên của popup Hover `Gas / Khói` và `PM2.5` (`zIndex: 60`); dùng inline feedback banner trong `KeypadPinSection` thay cho `Alert.alert` để thông báo lỗi/thành công hiển thị rõ trên cả Web và Expo Go.
+
+---
+
+### Nâng cấp Khép kín Pre-Phase 3 (`note-mobile-02.md`)
+
+- **Luồng hiệu quả:** Hợp nhất `resolveMetricRuleThresholds(rules)` trong `domain/entities.ts` giúp `SafetyAlertBanner`, `SensorCard`, `SensorHoverPreview` và `SensorChartScreen` đồng bộ cùng lúc khi chỉnh sửa Luật ở tab `An ninh`; việc cho Server vừa lưu `ACCESS_LOGS` vừa phát `.../alerts` giúp cả Web PWA, Expo Go lẫn Dev Build đều nhận thông báo tức thì.
+- **Tài liệu đã khai thác chính:**
+  - `references/updates/note-mobile-02.md#L16-L96` (3 điểm lệch pha, Alert State Machine, Cooldown, LWT Offline Lock, 2 kênh Notification `safety_critical` / `rule_warning`)
+  - `server/src/index.ts#L10-L12` & `server/src/queues/push.queue.ts#L36-L112`
+- **Vấn đề kỹ thuật đã phòng ngừa:** Khi Server `rule-engine.service.ts` publish lên `smarthome/{code}/alerts` (`RULE_TRIGGERED`), chính `mqtt.service.ts` cũng đang subscribe `smarthome/+/alerts` -> đã thêm guard `if (alertType === 'RULE_TRIGGERED') return;` để triệt tiêu nguy cơ vòng lặp ghi log / bắn push kép.

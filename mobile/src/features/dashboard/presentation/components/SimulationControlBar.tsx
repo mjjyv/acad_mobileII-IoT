@@ -15,9 +15,9 @@ interface SimulationControlBarProps {
 }
 
 const MODE_OPTIONS: { key: DataSourceMode; label: string }[] = [
+  { key: 'LIVE_ONLY', label: 'ESP32 Wokwi (Thật)' },
   { key: 'AUTO', label: 'Tự động' },
   { key: 'SIMULATION', label: 'Mô phỏng' },
-  { key: 'LIVE_ONLY', label: 'Chỉ MQTT thật' },
 ];
 
 export function SimulationControlBar({

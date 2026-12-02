@@ -8,7 +8,9 @@ import {
   assessSoilMoisture,
   assessTemperature,
   assessUpsVoltage,
+  type AutomationRule,
   type ChartMetricKey,
+  resolveMetricRuleThresholds,
   type SensorTelemetry,
   type ThresholdLevel,
 } from '../../domain/entities';
@@ -24,11 +26,17 @@ interface SafetyFinding {
 
 interface SafetyAlertBannerProps {
   telemetry: SensorTelemetry | null;
+  rules?: AutomationRule[];
   onInspectChart: (metric?: ChartMetricKey) => void;
   onOpenRules: () => void;
 }
 
-function collectSafetyFindings(telemetry: SensorTelemetry): SafetyFinding[] {
+function collectSafetyFindings(
+  telemetry: SensorTelemetry,
+  rules: AutomationRule[]
+): SafetyFinding[] {
+  const dynamic = resolveMetricRuleThresholds(rules);
+
   const checks: {
     id: string;
     label: string;
@@ -40,35 +48,35 @@ function collectSafetyFindings(telemetry: SensorTelemetry): SafetyFinding[] {
       id: 'gas',
       label: 'Khí Gas / Khói (MQ2)',
       reading: `${telemetry.gasPpm} ppm`,
-      assessment: assessGasPpm(telemetry.gasPpm),
+      assessment: assessGasPpm(telemetry.gasPpm, dynamic.gasPpm),
       chartMetric: 'gasPpm',
     },
     {
       id: 'pm25',
       label: 'Bụi mịn PM2.5',
       reading: `${telemetry.pm25} µg/m³`,
-      assessment: assessPm25(telemetry.pm25),
+      assessment: assessPm25(telemetry.pm25, dynamic.pm25),
       chartMetric: 'pm25',
     },
     {
       id: 'ups',
       label: 'Nguồn dự phòng UPS',
       reading: `${telemetry.upsVoltage.toFixed(2)} V`,
-      assessment: assessUpsVoltage(telemetry.upsVoltage),
+      assessment: assessUpsVoltage(telemetry.upsVoltage, dynamic.upsVoltage),
       chartMetric: 'upsVoltage',
     },
     {
       id: 'soil',
       label: 'Độ ẩm đất',
       reading: `${telemetry.soilMoisture} %`,
-      assessment: assessSoilMoisture(telemetry.soilMoisture),
+      assessment: assessSoilMoisture(telemetry.soilMoisture, dynamic.soilMoisture),
       chartMetric: 'soilMoisture',
     },
     {
       id: 'temp',
       label: 'Nhiệt độ phòng',
       reading: `${telemetry.temperature.toFixed(1)} °C`,
-      assessment: assessTemperature(telemetry.temperature),
+      assessment: assessTemperature(telemetry.temperature, dynamic.temperature),
       chartMetric: 'temperature',
     },
     {
@@ -97,6 +105,7 @@ function collectSafetyFindings(telemetry: SensorTelemetry): SafetyFinding[] {
 
 export function SafetyAlertBanner({
   telemetry,
+  rules = [],
   onInspectChart,
   onOpenRules,
 }: SafetyAlertBannerProps) {
@@ -104,7 +113,7 @@ export function SafetyAlertBanner({
     return null;
   }
 
-  const findings = collectSafetyFindings(telemetry);
+  const findings = collectSafetyFindings(telemetry, rules);
 
   if (findings.length === 0) {
     return (
@@ -114,7 +123,7 @@ export function SafetyAlertBanner({
           <View style={styles.calmTextGroup}>
             <Text style={styles.calmTitle}>Môi trường & nguồn điện ổn định</Text>
             <Text style={styles.calmSub}>
-              Tất cả chỉ số khí hậu và an toàn đang nằm trong ngưỡng chuẩn.
+              Tất cả chỉ số khí hậu, an toàn và luật tự động đều đang nằm trong ngưỡng chuẩn.
             </Text>
           </View>
         </View>

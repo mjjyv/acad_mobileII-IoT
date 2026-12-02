@@ -138,9 +138,10 @@ mobile/
 ├── package.json                     # mqtt/react-native-mqtt, @react-native-firebase/messaging, @notifee/react-native, axios, zustand, zod
 └── src/
     ├── core/
+    │   ├── components/              # GlobalAlertToast.tsx (Thông báo nổi đa tab kèm mở AlertDetail)
     │   ├── config/                  # EMQX WSS URL (wss://...:8084/mqtt), Render REST Base URL, Topic builder
     │   ├── network/                 # Axios Client (JWT Interceptor) & MqttService (Auto-reconnect + Status)
-    │   ├── services/                # pushNotificationService.ts (Expo Notifications SDK 54: 3 trạng thái, Token lifecycle & Web guard)
+    │   ├── services/                # pushNotificationService.ts (2 kênh safety_critical / rule_warning, Local/Expo/Web Push & Deep Link)
     │   ├── utils/                   # Zod validators (PIN 4 số, ngưỡng Rule, Broker Host/Port)
     │   └── theme/                   # Design tokens, Colors, Typography nhất quán
     │
@@ -148,20 +149,20 @@ mobile/
     │   ├── auth/                    # Đăng nhập JWT, cấu hình Broker & hủy FCM Token khi logout
     │   ├── dashboard/               # Giám sát cảm biến Real-time, Biểu đồ lịch sử & Điều khiển Relay/Armed
     │   │   ├── data/                # deviceRepository.ts (latest, history, rules CRUD, control, access-logs, pin)
-    │   │   ├── domain/              # Entities, Rule metadata, sensorSimulator.ts (Random Walk + Random Spikes)
+    │   │   ├── domain/              # Entities + resolveMetricRuleThresholds (ngưỡng động DB), Rule metadata, sensorSimulator.ts
     │   │   └── presentation/
-    │   │       ├── viewmodels/      # useDashboardStore.ts (MQTT live + Simulation + Control QoS 1 + Logs + Rules)
-    │   │       ├── screens/         # DashboardScreen.tsx (width 90%, chia 6/4 phân nền vùng), SensorChartScreen.tsx (7 kênh SVG + luồng trực tiếp/PostgreSQL)
-    │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx, DoorSecurityCard.tsx *(Phase 3 bổ sung Lighting, Shade, SmartScenes, SmartHomeVisualCard)*
+    │   │       ├── viewmodels/      # useDashboardStore.ts (Mặc định Wokwi LIVE_ONLY + Toast + MQTT alerts/logs sync + Rules CRUD)
+    │   │       ├── screens/         # DashboardScreen.tsx (width 90%, chia 6/4 phân nền vùng), SensorChartScreen.tsx (7 kênh + ngưỡng động)
+    │   │       └── components/      # ConnectionBanner.tsx, SimulationControlBar.tsx, SafetyAlertBanner.tsx, SensorCard.tsx, SensorHoverPreview.tsx, DoorSecurityCard.tsx (LWT Lock)
     │   │
     │   └── security/                # Luật tự động hóa (Phase 1), Nhật ký ra vào, Đổi mã PIN Keypad 3x4 & Chi tiết cảnh báo (Phase 2)
     │       ├── data/
     │       ├── domain/
     │       └── presentation/
     │           ├── components/      # KeypadPinSection.tsx, AccessLogsSection.tsx, AutomationRulesSection.tsx
-    │           └── screens/         # SecurityScreen.tsx, AlertDetailScreen.tsx, SettingsScreen.tsx
+    │           └── screens/         # SecurityScreen.tsx, AlertDetailScreen.tsx (ẩn Tắt Relay khi đang tắt), SettingsScreen.tsx (Web Notification perm)
     │
-    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + Stack AlertDetail + Push Listeners + navigationRef)
+    └── navigation/                  # AppNavigator.tsx (4 BottomTabs + GlobalAlertToast + AlertDetail + Push Listeners)
 ```
 
 ### Quy chuẩn Thực thi Bắt buộc trên React Native

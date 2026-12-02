@@ -9,6 +9,7 @@ interface DoorSecurityCardProps {
   relayState: boolean;
   armedPending: boolean;
   relayPending: boolean;
+  controlsDisabled?: boolean;
   onToggleArmed: (next: boolean) => void;
   onToggleRelay: (next: boolean) => void;
 }
@@ -20,6 +21,7 @@ export function DoorSecurityCard({
   relayState,
   armedPending,
   relayPending,
+  controlsDisabled = false,
   onToggleArmed,
   onToggleRelay,
 }: DoorSecurityCardProps) {
@@ -29,6 +31,15 @@ export function DoorSecurityCard({
   return (
     <View style={styles.card}>
       <Text style={styles.heading}>Kiểm soát Cửa & An ninh (Nhóm 2)</Text>
+
+      {controlsDisabled ? (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineText}>
+            ESP32 đang Offline (LWT) — công tắc điều khiển phần cứng tạm khóa cho tới khi Wokwi kết
+            nối lại.
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.row}>
         <View style={styles.infoCol}>
@@ -82,7 +93,7 @@ export function DoorSecurityCard({
           {armedPending ? <ActivityIndicator size="small" color={colors.textPrimary} /> : null}
           <Switch
             value={securityArmed}
-            disabled={armedPending}
+            disabled={armedPending || controlsDisabled}
             onValueChange={onToggleArmed}
             trackColor={{ false: colors.border, true: colors.danger }}
             thumbColor={colors.surface}
@@ -105,7 +116,7 @@ export function DoorSecurityCard({
           {relayPending ? <ActivityIndicator size="small" color={colors.textPrimary} /> : null}
           <Switch
             value={relayState}
-            disabled={relayPending}
+            disabled={relayPending || controlsDisabled}
             onValueChange={onToggleRelay}
             trackColor={{ false: colors.border, true: colors.textPrimary }}
             thumbColor={colors.surface}
@@ -130,7 +141,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 6,
+    marginBottom: 8,
+  },
+  offlineBanner: {
+    backgroundColor: colors.warningBg,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.warning,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  offlineText: {
+    fontSize: 12,
+    color: colors.warning,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   row: {
     flexDirection: 'row',

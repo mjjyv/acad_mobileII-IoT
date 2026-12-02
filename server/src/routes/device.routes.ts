@@ -7,6 +7,7 @@ import { env } from '../config/env';
 import { requireAuth } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/error.middleware';
 import { mqttService } from '../services/mqtt.service';
+import { clearRuleEvaluationCache } from '../services/rule-engine.service';
 
 export const deviceRouter = Router();
 
@@ -411,6 +412,7 @@ deviceRouter.put('/devices/:code/rules/:ruleId', async (req, res, next) => {
       where: { id: existing.id },
       data: body,
     });
+    await clearRuleEvaluationCache(updated.id);
     res.json(updated);
   } catch (err) {
     next(err);
@@ -430,6 +432,7 @@ deviceRouter.delete('/devices/:code/rules/:ruleId', async (req, res, next) => {
     await prisma.automationRule.delete({
       where: { id: existing.id },
     });
+    await clearRuleEvaluationCache(existing.id);
 
     res.json({ deleted: true, id: existing.id });
   } catch (err) {

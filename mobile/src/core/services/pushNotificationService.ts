@@ -4,7 +4,8 @@ import * as Notifications from 'expo-notifications';
 import { navigateToAlertDetail } from '@/navigation/navigationRef';
 import { apiClient } from '../network/apiClient';
 
-export const CRITICAL_CHANNEL_ID = 'smarthome_critical_alerts';
+export const SAFETY_CRITICAL_CHANNEL_ID = 'safety_critical';
+export const RULE_WARNING_CHANNEL_ID = 'rule_warning';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -19,6 +20,43 @@ if (Platform.OS !== 'web') {
 
 export interface PushListenersCleanup {
   remove: () => void;
+}
+
+export interface IncomingAlertParams {
+  alertType: string;
+  severity: string;
+  message: string;
+  createdAt: string;
+  deviceCode: string;
+}
+
+export type WebPermissionStatus = 'granted' | 'denied' | 'default' | 'unsupported';
+
+function resolveChannelId(alertType: string, severity: string): string {
+  const sev = severity.toUpperCase();
+  const type = alertType.toUpperCase();
+  if (
+    sev === 'CRITICAL' ||
+    sev === 'HIGH' ||
+    type === 'INTRUSION' ||
+    type === 'GAS_LEAK' ||
+    type === 'POWER_LOSS' ||
+    type === 'KEYPAD_FAIL'
+  ) {
+    return SAFETY_CRITICAL_CHANNEL_ID;
+  }
+  return RULE_WARNING_CHANNEL_ID;
+}
+
+function formatAlertTitle(alertType: string, severity: string, deviceCode: string): string {
+  const sev = severity.toUpperCase();
+  if (alertType === 'GAS_LEAK') return `[KHẨN CẤP · ${sev}] Rò rỉ Gas/Khói (${deviceCode})`;
+  if (alertType === 'INTRUSION') return `[AN NINH · ${sev}] Phát hiện mở cửa (${deviceCode})`;
+  if (alertType === 'HIGH_PM25') return `[MÔI TRƯỜNG · ${sev}] Bụi PM2.5 cao (${deviceCode})`;
+  if (alertType === 'POWER_LOSS') return `[NGUỒN ĐIỆN · ${sev}] Mất điện lưới (${deviceCode})`;
+  if (alertType === 'KEYPAD_FAIL') return `[KEYPAD · ${sev}] Sai mã PIN 3 lần (${deviceCode})`;
+  if (alertType === 'RULE_TRIGGERED') return `[LUẬT TỰ ĐỘNG · ${sev}] Cảnh báo (${deviceCode})`;
+  return `[SMARTHOME · ${sev}] ${alertType}`;
 }
 
 function handleNotificationData(
@@ -43,22 +81,47 @@ function handleNotificationData(
   });
 }
 
-export async function configureAndroidNotificationChannel(): Promise<void> {
+export async function configureNotificationChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(CRITICAL_CHANNEL_ID, {
-    name: 'Cảnh báo An ninh & Khẩn cấp',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 300, 200, 300],
-    lightColor: '#C81E1E',
-    sound: 'default',
-  });
+
+  await Promise.all([
+    Notifications.setNotificationChannelAsync(SAFETY_CRITICAL_CHANNEL_ID, {
+      name: 'Cảnh báo An toàn & An ninh Khẩn cấp',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 350, 200, 350],
+      lightColor: '#C81E1E',
+      bypassDnd: true,
+      sound: 'default',
+    }),
+    Notifications.setNotificationChannelAsync(RULE_WARNING_CHANNEL_ID, {
+      name: 'Cảnh báo Luật Tự động & Nhắc nhở',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 220],
+      lightColor: '#D97706',
+      sound: 'default',
+    }),
+  ]);
+}
+
+export function getWebNotificationPermission(): WebPermissionStatus {
+  if (Platform.OS !== 'web') return 'unsupported';
+  if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
+    return 'unsupported';
+  }
+  return window.Notification.permission;
+}
+
+export async function requestWebNotificationPermission(): Promise<WebPermissionStatus> {
+  if (getWebNotificationPermission() === 'unsupported') return 'unsupported';
+  const result = await window.Notification.requestPermission();
+  return result;
 }
 
 export async function registerDevicePushToken(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
 
   try {
-    await configureAndroidNotificationChannel();
+    await configureNotificationChannels();
 
     if (!Device.isDevice) {
       return null;
@@ -102,6 +165,42 @@ export async function unregisterDevicePushToken(token: string | null): Promise<v
     await apiClient.delete('/notifications/token', { data: { token } });
   } catch {
     // Bỏ qua lỗi mạng khi đăng xuất
+  }
+}
+
+export async function notifyIncomingMqttAlert(params: IncomingAlertParams): Promise<void> {
+  const title = formatAlertTitle(params.alertType, params.severity, params.deviceCode);
+
+  if (Platform.OS === 'web') {
+    if (getWebNotificationPermission() === 'granted') {
+      const n = new window.Notification(title, {
+        body: params.message,
+        tag: `${params.deviceCode}-${params.alertType}`,
+      });
+      n.onclick = () => {
+        window.focus?.();
+        navigateToAlertDetail(params);
+        n.close();
+      };
+    }
+    return;
+  }
+
+  try {
+    const channelId = resolveChannelId(params.alertType, params.severity);
+    await configureNotificationChannels();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body: params.message,
+        sound: 'default',
+        data: { ...params },
+        ...(Platform.OS === 'android' ? { channelId } : {}),
+      },
+      trigger: null,
+    });
+  } catch {
+    // Không làm gián đoạn luồng MQTT nếu thiết bị từ chối quyền thông báo
   }
 }
 
@@ -151,31 +250,22 @@ export function setupThreeStatePushListeners(
 }
 
 export async function triggerLocalTestAlert(deviceCode: string): Promise<void> {
+  const sample: IncomingAlertParams = {
+    alertType: 'INTRUSION',
+    severity: 'CRITICAL',
+    message: 'Cảnh báo thử nghiệm thông báo & Deep Link tới màn Chi tiết sự cố.',
+    deviceCode,
+    createdAt: new Date().toISOString(),
+  };
+
   if (Platform.OS === 'web') {
-    navigateToAlertDetail({
-      alertType: 'INTRUSION',
-      severity: 'CRITICAL',
-      message: 'Cảnh báo thử nghiệm Push Notification + Deep Link (Web Preview).',
-      deviceCode,
-      createdAt: new Date().toISOString(),
-    });
+    if (getWebNotificationPermission() === 'default') {
+      await requestWebNotificationPermission();
+    }
+    await notifyIncomingMqttAlert(sample);
+    navigateToAlertDetail(sample);
     return;
   }
 
-  await configureAndroidNotificationChannel();
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: 'Cảnh báo An ninh SmartHome',
-      body: `Phát hiện bất thường tại ${deviceCode} — chạm để mở chi tiết.`,
-      data: {
-        alertType: 'INTRUSION',
-        severity: 'CRITICAL',
-        message: 'Cảnh báo thử nghiệm 3 trạng thái Push Notification + Deep Link.',
-        deviceCode,
-        createdAt: new Date().toISOString(),
-      },
-      ...(Platform.OS === 'android' ? { channelId: CRITICAL_CHANNEL_ID } : {}),
-    },
-    trigger: null,
-  });
+  await notifyIncomingMqttAlert(sample);
 }

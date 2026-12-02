@@ -53,15 +53,17 @@ export function AlertDetailScreen({ route, navigation }: Props) {
         </View>
 
         <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.actionBtnDanger}
-            onPress={() => {
-              void toggleRelay(false);
-              navigation.goBack();
-            }}
-          >
-            <Text style={styles.actionBtnDangerText}>Tắt Relay / Còi báo động</Text>
-          </TouchableOpacity>
+          {device.relayState ? (
+            <TouchableOpacity
+              style={styles.actionBtnDanger}
+              onPress={() => {
+                void toggleRelay(false);
+                navigation.goBack();
+              }}
+            >
+              <Text style={styles.actionBtnDangerText}>Tắt Relay / Còi báo động</Text>
+            </TouchableOpacity>
+          ) : null}
 
           {device.securityArmed ? (
             <TouchableOpacity
@@ -75,10 +77,16 @@ export function AlertDetailScreen({ route, navigation }: Props) {
           ) : null}
 
           <TouchableOpacity
-            style={styles.actionBtnSecondary}
+            style={device.relayState ? styles.actionBtnSecondary : styles.actionBtnPrimary}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.actionBtnSecondaryText}>Quay lại</Text>
+            <Text
+              style={
+                device.relayState ? styles.actionBtnSecondaryText : styles.actionBtnPrimaryText
+              }
+            >
+              {device.relayState ? 'Quay lại' : 'Xác nhận đã kiểm tra'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -160,6 +168,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionBtnDangerText: {
+    color: colors.surface,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  actionBtnPrimary: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  actionBtnPrimaryText: {
     color: colors.surface,
     fontWeight: '700',
     fontSize: 14,

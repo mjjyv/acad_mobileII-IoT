@@ -4,6 +4,7 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { GlobalAlertToast } from '@/core/components/GlobalAlertToast';
 import {
   registerDevicePushToken,
   setupThreeStatePushListeners,
@@ -132,74 +133,77 @@ function MainTabs() {
   }, [pushLiveAlert, setPushToken]);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerStyle: {
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-          elevation: 0,
-          shadowOpacity: 0,
-        },
-        headerTintColor: colors.textPrimary,
-        headerTitleStyle: {
-          fontFamily: typography.serif,
-          fontSize: 20,
-          fontWeight: '700',
-        },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          elevation: 0,
-          height: 68,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarItemStyle: {
-          paddingVertical: 2,
-        },
-        tabBarActiveTintColor: colors.textPrimary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
-        },
-      }}
-    >
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          title: 'Giám sát',
-          tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
+    <View style={{ flex: 1 }}>
+      <Tab.Navigator
+        screenOptions={{
+          headerStyle: {
+            backgroundColor: colors.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            elevation: 0,
+            shadowOpacity: 0,
+          },
+          headerTintColor: colors.textPrimary,
+          headerTitleStyle: {
+            fontFamily: typography.serif,
+            fontSize: 20,
+            fontWeight: '700',
+          },
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            elevation: 0,
+            height: 68,
+            paddingBottom: 8,
+            paddingTop: 6,
+          },
+          tabBarItemStyle: {
+            paddingVertical: 2,
+          },
+          tabBarActiveTintColor: colors.textPrimary,
+          tabBarInactiveTintColor: colors.textMuted,
+          tabBarLabelStyle: {
+            fontSize: 12,
+            fontWeight: '600',
+          },
         }}
-      />
-      <Tab.Screen
-        name="Charts"
-        component={SensorChartScreen}
-        options={{
-          title: 'Biểu đồ',
-          tabBarIcon: ({ color }) => <ChartTabIcon color={color} />,
-        }}
-      />
-      <Tab.Screen
-        name="Security"
-        component={SecurityScreen}
-        options={{
-          title: 'An ninh',
-          tabBarIcon: ({ color }) => <ShieldTabIcon color={color} />,
-        }}
-      />
-      <Tab.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{
-          title: 'Cài đặt',
-          tabBarIcon: ({ color }) => <SettingsTabIcon color={color} />,
-        }}
-      />
-    </Tab.Navigator>
+      >
+        <Tab.Screen
+          name="Dashboard"
+          component={DashboardScreen}
+          options={{
+            title: 'Giám sát',
+            tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
+          }}
+        />
+        <Tab.Screen
+          name="Charts"
+          component={SensorChartScreen}
+          options={{
+            title: 'Biểu đồ',
+            tabBarIcon: ({ color }) => <ChartTabIcon color={color} />,
+          }}
+        />
+        <Tab.Screen
+          name="Security"
+          component={SecurityScreen}
+          options={{
+            title: 'An ninh',
+            tabBarIcon: ({ color }) => <ShieldTabIcon color={color} />,
+          }}
+        />
+        <Tab.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{
+            title: 'Cài đặt',
+            tabBarIcon: ({ color }) => <SettingsTabIcon color={color} />,
+          }}
+        />
+      </Tab.Navigator>
+      <GlobalAlertToast />
+    </View>
   );
 }
 

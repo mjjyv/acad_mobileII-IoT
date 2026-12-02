@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { API_PRESETS } from '@/core/config/env';
-import { triggerLocalTestAlert } from '@/core/services/pushNotificationService';
+import {
+  getWebNotificationPermission,
+  requestWebNotificationPermission,
+  triggerLocalTestAlert,
+  type WebPermissionStatus,
+} from '@/core/services/pushNotificationService';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
@@ -25,6 +31,14 @@ export function SettingsScreen() {
   const [userInput, setUserInput] = useState(mqttUser);
   const [passInput, setPassInput] = useState(mqttPass);
   const [codeInput, setCodeInput] = useState(deviceCode);
+  const [webNotifPerm, setWebNotifPerm] = useState<WebPermissionStatus>(() =>
+    getWebNotificationPermission()
+  );
+
+  const handleEnableWebNotif = async () => {
+    const next = await requestWebNotificationPermission();
+    setWebNotifPerm(next);
+  };
 
   useEffect(() => {
     setApiInput(apiBaseUrl);
@@ -178,6 +192,40 @@ export function SettingsScreen() {
           <Text style={styles.primaryBtnText}>Lưu & Kết nối lại</Text>
         </TouchableOpacity>
       </View>
+
+      {Platform.OS === 'web' && webNotifPerm !== 'unsupported' ? (
+        <View style={styles.sectionCard}>
+          <View style={[styles.accountRow, styles.rowLast]}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={styles.rowLabel}>Thông báo trình duyệt (Desktop/Web)</Text>
+              <Text style={styles.rowMeta}>
+                {webNotifPerm === 'granted'
+                  ? 'Đã cấp quyền — cảnh báo MQTT sẽ hiện thông báo hệ thống'
+                  : webNotifPerm === 'denied'
+                    ? 'Đang bị chặn trong cài đặt trình duyệt'
+                    : 'Chưa cấp quyền thông báo cho localhost:8081'}
+              </Text>
+            </View>
+            {webNotifPerm === 'default' ? (
+              <TouchableOpacity
+                style={styles.presetChip}
+                onPress={() => void handleEnableWebNotif()}
+              >
+                <Text style={styles.presetText}>Bật quyền</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text
+                style={[
+                  styles.rowValue,
+                  { color: webNotifPerm === 'granted' ? colors.success : colors.danger },
+                ]}
+              >
+                {webNotifPerm === 'granted' ? 'Đã bật' : 'Đã chặn'}
+              </Text>
+            )}
+          </View>
+        </View>
+      ) : null}
 
       <TouchableOpacity
         style={styles.testPushBtn}

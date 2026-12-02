@@ -92,57 +92,132 @@ export interface MetricAssessment {
   progressRatio: number;
 }
 
+export interface DynamicRuleThreshold {
+  threshold: number;
+  operator: AutomationRule['operator'];
+  actionType: AutomationRule['actionType'];
+  fromRule: true;
+}
+
+export interface ResolvedThresholds {
+  temperature?: DynamicRuleThreshold;
+  pm25?: DynamicRuleThreshold;
+  gasPpm?: DynamicRuleThreshold;
+  soilMoisture?: DynamicRuleThreshold;
+  upsVoltage?: DynamicRuleThreshold;
+}
+
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-export function isAirPolluted(pm25: number): boolean {
-  return pm25 > 150;
+function formatOp(op: AutomationRule['operator']): string {
+  if (op === 'GT') return '>';
+  if (op === 'LT') return '<';
+  return '=';
 }
 
-export function isAirWarning(pm25: number): boolean {
+export function matchesRuleCondition(
+  value: number,
+  operator: AutomationRule['operator'],
+  threshold: number
+): boolean {
+  if (operator === 'GT') return value > threshold;
+  if (operator === 'LT') return value < threshold;
+  return Math.abs(value - threshold) < 0.001;
+}
+
+export function resolveMetricRuleThresholds(rules: AutomationRule[]): ResolvedThresholds {
+  const resolved: ResolvedThresholds = {};
+  const metricMap: Record<RuleMetric, keyof ResolvedThresholds> = {
+    temperature: 'temperature',
+    pm25: 'pm25',
+    gas_ppm: 'gasPpm',
+    soil_moisture: 'soilMoisture',
+    ups_voltage: 'upsVoltage',
+  };
+
+  for (const rule of rules) {
+    if (!rule.isActive) continue;
+    const targetKey = metricMap[rule.metric];
+    if (!resolved[targetKey] || rule.actionType === 'PUSH_ALERT') {
+      resolved[targetKey] = {
+        threshold: rule.thresholdValue,
+        operator: rule.operator,
+        actionType: rule.actionType,
+        fromRule: true,
+      };
+    }
+  }
+  return resolved;
+}
+
+export function isAirPolluted(pm25: number, rule?: DynamicRuleThreshold): boolean {
+  return rule ? matchesRuleCondition(pm25, rule.operator, rule.threshold) : pm25 > 150;
+}
+
+export function isAirWarning(pm25: number, rule?: DynamicRuleThreshold): boolean {
+  if (rule) return false;
   return pm25 > 100 && pm25 <= 150;
 }
 
-export function isGasDanger(gasPpm: number): boolean {
-  return gasPpm > 600;
+export function isGasDanger(gasPpm: number, rule?: DynamicRuleThreshold): boolean {
+  return rule ? matchesRuleCondition(gasPpm, rule.operator, rule.threshold) : gasPpm > 600;
 }
 
-export function isGasWarning(gasPpm: number): boolean {
+export function isGasWarning(gasPpm: number, rule?: DynamicRuleThreshold): boolean {
+  if (rule) return false;
   return gasPpm >= 450 && gasPpm <= 600;
 }
 
-export function isSoilDry(soilMoisture: number): boolean {
-  return soilMoisture < 30;
+export function isSoilDry(soilMoisture: number, rule?: DynamicRuleThreshold): boolean {
+  return rule
+    ? matchesRuleCondition(soilMoisture, rule.operator, rule.threshold)
+    : soilMoisture < 30;
 }
 
-export function isSoilRecovering(soilMoisture: number): boolean {
+export function isSoilRecovering(soilMoisture: number, rule?: DynamicRuleThreshold): boolean {
+  if (rule) return false;
   return soilMoisture >= 30 && soilMoisture < 45;
 }
 
-export function isUpsLow(upsVoltage: number): boolean {
-  return upsVoltage < 3.3;
+export function isUpsLow(upsVoltage: number, rule?: DynamicRuleThreshold): boolean {
+  return rule
+    ? matchesRuleCondition(upsVoltage, rule.operator, rule.threshold)
+    : upsVoltage < 3.3;
 }
 
-export function isUpsRecovering(upsVoltage: number): boolean {
+export function isUpsRecovering(upsVoltage: number, rule?: DynamicRuleThreshold): boolean {
+  if (rule) return false;
   return upsVoltage >= 3.3 && upsVoltage < 3.6;
 }
 
-export function isTempHigh(temperature: number): boolean {
-  return temperature > 38;
+export function isTempHigh(temperature: number, rule?: DynamicRuleThreshold): boolean {
+  return rule
+    ? matchesRuleCondition(temperature, rule.operator, rule.threshold)
+    : temperature > 38;
 }
 
 export function isObjectNear(distanceCm: number): boolean {
   return distanceCm > 0 && distanceCm < 50;
 }
 
-export function assessTemperature(value: number): MetricAssessment {
-  const high = isTempHigh(value);
+export function assessTemperature(value: number, rule?: DynamicRuleThreshold): MetricAssessment {
+  const high = isTempHigh(value, rule);
+  const scaleMax = Math.max(50, (rule?.threshold ?? 38) * 1.3);
+  if (rule) {
+    return {
+      level: high ? 'danger' : 'normal',
+      statusLabel: high ? 'Vượt ngưỡng luật' : 'Đạt chuẩn luật',
+      ruleCaption: `Theo luật: ${formatOp(rule.operator)} ${rule.threshold} °C`,
+      progressRatio: clamp01(value / scaleMax),
+    };
+  }
   return {
     level: high ? 'danger' : value > 33 ? 'warning' : 'normal',
     statusLabel: high ? 'Nóng bất thường' : value > 33 ? 'Hơi cao' : 'Ổn định',
-    ruleCaption: 'Ngưỡng an toàn ≤ 38 °C',
-    progressRatio: clamp01(value / 50),
+    ruleCaption: 'Mặc định: ≤ 38 °C',
+    progressRatio: clamp01(value / scaleMax),
   };
 }
 
@@ -157,8 +232,17 @@ export function assessHumidity(value: number): MetricAssessment {
   };
 }
 
-export function assessSoilMoisture(value: number): MetricAssessment {
-  if (isSoilDry(value)) {
+export function assessSoilMoisture(value: number, rule?: DynamicRuleThreshold): MetricAssessment {
+  const violated = isSoilDry(value, rule);
+  if (rule) {
+    return {
+      level: violated ? 'warning' : 'normal',
+      statusLabel: violated ? 'Chạm ngưỡng luật' : 'Đủ ẩm theo luật',
+      ruleCaption: `Theo luật: ${formatOp(rule.operator)} ${rule.threshold} %`,
+      progressRatio: clamp01(value / 100),
+    };
+  }
+  if (violated) {
     return {
       level: 'warning',
       statusLabel: 'Đất khô · Tự bật bơm',
@@ -174,38 +258,58 @@ export function assessSoilMoisture(value: number): MetricAssessment {
   };
 }
 
-export function assessPm25(value: number): MetricAssessment {
-  if (isAirPolluted(value)) {
+export function assessPm25(value: number, rule?: DynamicRuleThreshold): MetricAssessment {
+  const polluted = isAirPolluted(value, rule);
+  const scaleMax = Math.max(300, (rule?.threshold ?? 150) * 1.5);
+  if (rule) {
+    return {
+      level: polluted ? 'danger' : 'normal',
+      statusLabel: polluted ? 'Vượt ngưỡng luật' : 'Trong chuẩn luật',
+      ruleCaption: `Theo luật: ${formatOp(rule.operator)} ${rule.threshold} µg/m³`,
+      progressRatio: clamp01(value / scaleMax),
+    };
+  }
+  if (polluted) {
     return {
       level: 'danger',
       statusLabel: 'Ô nhiễm cao',
-      ruleCaption: 'Cảnh báo khi > 150 µg/m³',
-      progressRatio: clamp01(value / 300),
+      ruleCaption: 'Mặc định: > 150 µg/m³',
+      progressRatio: clamp01(value / scaleMax),
     };
   }
   if (isAirWarning(value)) {
     return {
       level: 'warning',
       statusLabel: 'Bụi tăng nhẹ',
-      ruleCaption: 'Cảnh báo khi > 150 µg/m³',
-      progressRatio: clamp01(value / 300),
+      ruleCaption: 'Mặc định: > 150 µg/m³',
+      progressRatio: clamp01(value / scaleMax),
     };
   }
   return {
     level: 'normal',
     statusLabel: 'Trong lành',
-    ruleCaption: 'Ngưỡng an toàn ≤ 150 µg/m³',
-    progressRatio: clamp01(value / 300),
+    ruleCaption: 'Mặc định: ≤ 150 µg/m³',
+    progressRatio: clamp01(value / scaleMax),
   };
 }
 
-export function assessGasPpm(value: number): MetricAssessment {
-  if (isGasDanger(value)) {
+export function assessGasPpm(value: number, rule?: DynamicRuleThreshold): MetricAssessment {
+  const danger = isGasDanger(value, rule);
+  const scaleMax = Math.max(1000, (rule?.threshold ?? 600) * 1.4);
+  if (rule) {
+    return {
+      level: danger ? 'danger' : 'normal',
+      statusLabel: danger ? 'Vượt ngưỡng luật' : 'An toàn theo luật',
+      ruleCaption: `Theo luật: ${formatOp(rule.operator)} ${rule.threshold} ppm`,
+      progressRatio: clamp01(value / scaleMax),
+    };
+  }
+  if (danger) {
     return {
       level: 'danger',
       statusLabel: 'Rò rỉ Gas / Khói',
       ruleCaption: 'Báo động > 600 ppm (hồi ≤ 450)',
-      progressRatio: clamp01(value / 1000),
+      progressRatio: clamp01(value / scaleMax),
     };
   }
   if (isGasWarning(value)) {
@@ -213,19 +317,28 @@ export function assessGasPpm(value: number): MetricAssessment {
       level: 'warning',
       statusLabel: 'Tăng nhẹ',
       ruleCaption: 'Báo động > 600 ppm (hồi ≤ 450)',
-      progressRatio: clamp01(value / 1000),
+      progressRatio: clamp01(value / scaleMax),
     };
   }
   return {
     level: 'normal',
     statusLabel: 'An toàn',
-    ruleCaption: 'Ngưỡng an toàn ≤ 600 ppm',
-    progressRatio: clamp01(value / 1000),
+    ruleCaption: 'Mặc định: ≤ 600 ppm',
+    progressRatio: clamp01(value / scaleMax),
   };
 }
 
-export function assessUpsVoltage(value: number): MetricAssessment {
-  if (isUpsLow(value)) {
+export function assessUpsVoltage(value: number, rule?: DynamicRuleThreshold): MetricAssessment {
+  const low = isUpsLow(value, rule);
+  if (rule) {
+    return {
+      level: low ? 'danger' : 'normal',
+      statusLabel: low ? 'Vi phạm ngưỡng luật' : 'Nguồn đạt luật',
+      ruleCaption: `Theo luật: ${formatOp(rule.operator)} ${rule.threshold} V`,
+      progressRatio: clamp01(value / 4.2),
+    };
+  }
+  if (low) {
     return {
       level: 'danger',
       statusLabel: 'Mất lưới / Pin yếu',

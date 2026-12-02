@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { buildDeviceTopics } from '@/core/config/env';
 import { extractApiErrorMessage } from '@/core/network/apiClient';
 import { type MqttConnectionStatus, mqttService } from '@/core/network/mqttService';
+import { notifyIncomingMqttAlert } from '@/core/services/pushNotificationService';
 import { deviceRepository } from '../../data/deviceRepository';
 import type {
   AccessLogItem,
@@ -55,6 +56,7 @@ interface DashboardStore {
   simCooldownTicks: number;
   lastLiveMqttAt: number;
   recentAlerts: SecurityAlert[];
+  toastAlert: SecurityAlert | null;
   isFetchingLatest: boolean;
   apiError: string | null;
   rules: AutomationRule[];
@@ -89,6 +91,7 @@ interface DashboardStore {
   fetchAccessLogs: (deviceCode: string, limit?: number) => Promise<void>;
   updateKeypadPin: (deviceCode: string, pinCode: string) => Promise<void>;
   pushLiveAlert: (alert: SecurityAlert) => void;
+  dismissToastAlert: () => void;
 }
 
 export const useDashboardStore = create<DashboardStore>((set, get) => ({
@@ -107,13 +110,14 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   },
   telemetry: null,
   liveHistory: [],
-  dataSourceMode: 'AUTO',
+  dataSourceMode: 'LIVE_ONLY',
   telemetrySource: 'POSTGRES_SNAPSHOT',
   autoSpikesEnabled: true,
   activeSpike: null,
   simCooldownTicks: 2,
   lastLiveMqttAt: 0,
   recentAlerts: [],
+  toastAlert: null,
   isFetchingLatest: false,
   apiError: null,
   rules: [],
@@ -189,10 +193,14 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         }));
       },
       onSecurityState: (securityArmed) => {
+        const currentArmed = get().device.securityArmed;
         set((s) => ({
           armedPending: false,
           device: { ...s.device, securityArmed },
         }));
+        if (currentArmed !== securityArmed) {
+          void get().fetchAccessLogs(get().device.deviceCode);
+        }
       },
       onLightState: (light) => {
         set((s) => ({
@@ -208,12 +216,25 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         set((s) => ({ device: { ...s.device, shadePercent } }));
       },
       onAlert: (alert) => {
-        get().pushLiveAlert({
+        const nowIso = new Date().toISOString();
+        const entry: SecurityAlert = {
           alertType: alert.alertType,
           severity: alert.severity,
           message: alert.message,
-          createdAt: new Date().toISOString(),
+          createdAt: nowIso,
+        };
+        set((s) => ({
+          recentAlerts: [entry, ...s.recentAlerts].slice(0, 20),
+          toastAlert: entry,
+        }));
+        void notifyIncomingMqttAlert({
+          alertType: alert.alertType,
+          severity: alert.severity,
+          message: alert.message,
+          createdAt: nowIso,
+          deviceCode: alert.deviceCode || get().device.deviceCode,
         });
+        void get().fetchAccessLogs(get().device.deviceCode);
       },
     });
 
@@ -399,6 +420,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         relayState: result.relayState,
       },
       recentAlerts: [manualAlert, ...s.recentAlerts].slice(0, 20),
+      toastAlert: manualAlert,
     }));
   },
 
@@ -506,6 +528,9 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   pushLiveAlert: (alert) => {
     set((s) => ({
       recentAlerts: [alert, ...s.recentAlerts].slice(0, 20),
+      toastAlert: alert,
     }));
   },
+
+  dismissToastAlert: () => set({ toastAlert: null }),
 }));

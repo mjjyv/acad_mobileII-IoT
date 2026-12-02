@@ -16,12 +16,16 @@ import type { MainTabParamList } from '@/navigation/navigationRef';
 import { deviceRepository } from '../../data/deviceRepository';
 import {
   type ChartMetricKey,
+  type DynamicRuleThreshold,
   isAirPolluted,
   isGasDanger,
   isObjectNear,
   isSoilDry,
   isTempHigh,
   isUpsLow,
+  matchesRuleCondition,
+  type ResolvedThresholds,
+  resolveMetricRuleThresholds,
   type SensorHistoryPoint,
 } from '../../domain/entities';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
@@ -113,7 +117,7 @@ const SAMPLE_LIMITS = [20, 30, 60] as const;
 export function SensorChartScreen() {
   const route = useRoute<RouteProp<MainTabParamList, 'Charts'>>();
   const { deviceCode } = useAuthStore();
-  const { telemetry, liveHistory, telemetrySource } = useDashboardStore();
+  const { telemetry, liveHistory, telemetrySource, rules } = useDashboardStore();
 
   const [selected, setSelected] = useState<ChartMetricKey>(route.params?.metric ?? 'gasPpm');
   const [sourceTab, setSourceTab] = useState<'LIVE_STREAM' | 'POSTGRES'>(
@@ -150,6 +154,23 @@ export function SensorChartScreen() {
 
   const activeItems = sourceTab === 'LIVE_STREAM' && liveHistory.length > 0 ? liveHistory : dbItems;
   const metricMeta = METRICS.find((m) => m.key === selected) ?? METRICS[0];
+  const dynamicThresholds = resolveMetricRuleThresholds(rules);
+  const activeRule: DynamicRuleThreshold | undefined =
+    selected in dynamicThresholds
+      ? dynamicThresholds[selected as keyof ResolvedThresholds]
+      : undefined;
+
+  const opText =
+    activeRule?.operator === 'LT' ? '<' : activeRule?.operator === 'EQ' ? '=' : '>';
+  const effectiveThreshold = activeRule?.threshold ?? metricMeta.thresholdValue;
+  const effectiveThresholdLabel = activeRule
+    ? `Theo luật đang bật: ${opText} ${activeRule.threshold} ${metricMeta.unit}`
+    : metricMeta.thresholdLabel;
+  const checkViolated = (val: number) =>
+    activeRule
+      ? matchesRuleCondition(val, activeRule.operator, activeRule.threshold)
+      : Boolean(metricMeta.isViolation?.(val));
+
   const values = activeItems.map((item) => item[selected]);
   const liveValue = telemetry ? telemetry[selected] : null;
 
@@ -183,17 +204,17 @@ export function SensorChartScreen() {
       : '';
 
   const showThresholdLine =
-    metricMeta.thresholdValue !== undefined &&
-    metricMeta.thresholdValue >= yMin &&
-    metricMeta.thresholdValue <= yMax;
+    effectiveThreshold !== undefined &&
+    effectiveThreshold >= yMin &&
+    effectiveThreshold <= yMax;
 
   const thresholdY =
-    showThresholdLine && metricMeta.thresholdValue !== undefined
-      ? padY + (1 - (metricMeta.thresholdValue - yMin) / ySpan) * innerHeight
+    showThresholdLine && effectiveThreshold !== undefined
+      ? padY + (1 - (effectiveThreshold - yMin) / ySpan) * innerHeight
       : null;
 
   const recentSamples = [...activeItems].reverse().slice(0, 5);
-  const liveBreached = liveValue !== null && metricMeta.isViolation?.(liveValue);
+  const liveBreached = liveValue !== null && checkViolated(liveValue);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
@@ -284,7 +305,7 @@ export function SensorChartScreen() {
             <Text style={styles.chartTitle}>
               {metricMeta.label} ({metricMeta.unit})
             </Text>
-            <Text style={styles.chartThreshold}>{metricMeta.thresholdLabel}</Text>
+            <Text style={styles.chartThreshold}>{effectiveThresholdLabel}</Text>
           </View>
           {liveValue !== null ? (
             <View style={styles.liveReadingBox}>
@@ -362,7 +383,7 @@ export function SensorChartScreen() {
 
               {coords.map((pt, idx) => {
                 const isLast = idx === coords.length - 1;
-                const violated = metricMeta.isViolation?.(pt.val);
+                const violated = checkViolated(pt.val);
                 return (
                   <Circle
                     key={idx}
@@ -385,7 +406,7 @@ export function SensorChartScreen() {
               </Text>
               {thresholdY !== null ? (
                 <Text style={styles.thresholdInlineText}>
-                  Đường đứt đỏ: ngưỡng {metricMeta.thresholdValue} {metricMeta.unit}
+                  Đường đứt đỏ: ngưỡng {effectiveThreshold} {metricMeta.unit}
                 </Text>
               ) : null}
               <Text style={styles.rangeText}>
@@ -423,7 +444,7 @@ export function SensorChartScreen() {
           <View style={styles.listCard}>
             {recentSamples.map((sample, idx) => {
               const val = sample[selected];
-              const violated = metricMeta.isViolation?.(val);
+              const violated = checkViolated(val);
               return (
                 <View
                   key={sample.id}

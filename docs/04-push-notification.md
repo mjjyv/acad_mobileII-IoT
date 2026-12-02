@@ -56,7 +56,7 @@ flowchart LR
   "android": {
     "priority": "high",
     "notification": {
-      "channelId": "smarthome_critical_alerts",
+      "channelId": "safety_critical",
       "sound": "default"
     }
   },
@@ -71,7 +71,7 @@ flowchart LR
 
 ## 4.2. Cơ chế hàng đợi & Xử lý bất đồng bộ (BullMQ & Upstash Redis)
 
-1. **Job Enqueue (`< 2ms`):** Khi MQTT Subscriber nhận bản tin `smarthome/+/alerts` hoặc Rule Engine phát hiện vi phạm ngưỡng, Server đẩy Job vào hàng đợi `push-notifications` trên **Upstash Redis (`rediss://`)** mà không gây nghẽn luồng xử lý MQTT.
+1. **Job Enqueue (`< 2ms`):** Khi MQTT Subscriber nhận bản tin `smarthome/+/alerts` hoặc Rule Engine (`RULE_TRIGGERED`) phát hiện vi phạm ngưỡng (lưu thêm `ACCESS_LOGS` và phát trực tiếp qua `.../alerts`), Server đẩy Job vào hàng đợi `push-notifications` trên **Upstash Redis (`rediss://`)** hỗ trợ đồng thời **Firebase FCM/APNs** (`Native Dev Build`) và **Expo Push Service** (`exp.host`) trên 2 kênh **`safety_critical`** / **`rule_warning`**.
 2. **Batch Chunking:** Worker trích xuất các token `is_active = true`, chia lô tối đa **500 tokens/request** (`sendEachForMulticast`).
 3. **Exponential Backoff Retry:** Nếu Gateway trả về lỗi tạm thời (`503` / `429`), BullMQ tự động thử lại theo chu kỳ tăng dần $2\text{s} \rightarrow 4\text{s} \rightarrow 8\text{s}$.
 

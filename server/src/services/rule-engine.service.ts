@@ -15,9 +15,20 @@ export interface TelemetrySensorsInput {
 
 type PublishCommandFn = (
   deviceCode: string,
-  subtopic: 'cmd/relay' | 'cmd/security' | 'cmd/light' | 'cmd/shade',
+  subtopic: 'cmd/relay' | 'cmd/security' | 'cmd/light' | 'cmd/shade' | 'alerts',
   payload: Record<string, unknown>
 ) => void;
+
+const METRIC_META: Record<
+  string,
+  { label: string; unit: string; severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' }
+> = {
+  gas_ppm: { label: 'Khí Gas / Khói (MQ2)', unit: 'ppm', severity: 'CRITICAL' },
+  ups_voltage: { label: 'Nguồn dự phòng UPS', unit: 'V', severity: 'CRITICAL' },
+  pm25: { label: 'Bụi mịn PM2.5', unit: 'µg/m³', severity: 'HIGH' },
+  temperature: { label: 'Nhiệt độ phòng', unit: '°C', severity: 'HIGH' },
+  soil_moisture: { label: 'Độ ẩm đất', unit: '%', severity: 'MEDIUM' },
+};
 
 function getMetricValue(sensors: TelemetrySensorsInput, metric: string): number | null {
   switch (metric) {
@@ -49,6 +60,19 @@ function matchesCondition(value: number, operator: string, threshold: number): b
   }
 }
 
+function operatorSymbol(operator: string): string {
+  if (operator === 'GT') return '>';
+  if (operator === 'LT') return '<';
+  return '=';
+}
+
+export async function clearRuleEvaluationCache(ruleId: string): Promise<void> {
+  await Promise.all([
+    redisCache.del(`rule:cooldown:${ruleId}`),
+    redisCache.del(`rule:state:${ruleId}`),
+  ]);
+}
+
 export async function evaluateTelemetryRules(
   device: Device,
   sensors: TelemetrySensorsInput,
@@ -60,27 +84,67 @@ export async function evaluateTelemetryRules(
 
   for (const rule of rules) {
     const val = getMetricValue(sensors, rule.metric);
-    if (val === null || !matchesCondition(val, rule.operator, rule.thresholdValue)) {
+    if (val === null) continue;
+
+    const stateKey = `rule:state:${rule.id}`;
+    const cooldownKey = `rule:cooldown:${rule.id}`;
+
+    if (!matchesCondition(val, rule.operator, rule.thresholdValue)) {
+      // Phục hồi trạng thái Normal ngay khi cảm biến quay về ngưỡng an toàn
+      await redisCache.del(stateKey);
       continue;
     }
 
-    const cooldownKey = `rule:cooldown:${rule.id}`;
     const inCooldown = await redisCache.get(cooldownKey);
     if (inCooldown) {
       continue;
     }
 
-    await redisCache.set(cooldownKey, '1', 'EX', 60);
+    const meta = METRIC_META[rule.metric] ?? {
+      label: rule.metric,
+      unit: '',
+      severity: 'HIGH' as const,
+    };
+    const channelId =
+      meta.severity === 'CRITICAL' || meta.severity === 'HIGH'
+        ? 'safety_critical'
+        : 'rule_warning';
+
+    await Promise.all([
+      redisCache.set(cooldownKey, '1', 'EX', 60),
+      redisCache.set(stateKey, 'TRIGGERED', 'EX', 300),
+    ]);
+
+    const bodyText = `${meta.label} đạt ${val} ${meta.unit} (vi phạm luật ${operatorSymbol(rule.operator)} ${rule.thresholdValue} ${meta.unit}).`;
 
     if (rule.actionType === 'PUSH_ALERT') {
+      const accessLog = await prisma.accessLog.create({
+        data: {
+          deviceId: device.id,
+          eventType: 'RULE_TRIGGERED',
+          isSuccess: false,
+          description: bodyText,
+        },
+      });
+
+      publishCommand(device.deviceCode, 'alerts', {
+        deviceCode: device.deviceCode,
+        alertType: 'RULE_TRIGGERED',
+        severity: meta.severity,
+        message: bodyText,
+      });
+
       await enqueuePushAlert({
         userId: device.userId,
-        title: `[CẢNH BÁO TỰ ĐỘNG] ${device.deviceCode}`,
-        body: `Chỉ số ${rule.metric} = ${val} vi phạm ngưỡng (${rule.operator} ${rule.thresholdValue}).`,
+        title: `[CẢNH BÁO LUẬT · ${meta.severity}] ${device.deviceCode}`,
+        body: bodyText,
         data: {
           alertType: 'RULE_TRIGGERED',
+          severity: meta.severity,
+          channelId,
           deviceCode: device.deviceCode,
           metric: rule.metric,
+          alertId: accessLog.id.toString(),
           screen: 'AlertDetail',
         },
       });
@@ -89,10 +153,26 @@ export async function evaluateTelemetryRules(
         relayState: true,
         manualOverride: false,
       });
+      await prisma.accessLog.create({
+        data: {
+          deviceId: device.id,
+          eventType: 'RULE_TRIGGERED',
+          isSuccess: true,
+          description: `${bodyText} → Tự động BẬT Relay tải.`,
+        },
+      });
     } else if (rule.actionType === 'RELAY_OFF' && device.relayState) {
       publishCommand(device.deviceCode, 'cmd/relay', {
         relayState: false,
         manualOverride: false,
+      });
+      await prisma.accessLog.create({
+        data: {
+          deviceId: device.id,
+          eventType: 'RULE_TRIGGERED',
+          isSuccess: true,
+          description: `${bodyText} → Tự động TẮT Relay tải.`,
+        },
       });
     }
   }

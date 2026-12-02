@@ -25,6 +25,7 @@ import {
   assessTemperature,
   assessUpsVoltage,
   type ChartMetricKey,
+  resolveMetricRuleThresholds,
 } from '../../domain/entities';
 import { formatRuleSummary } from '../../domain/ruleMeta';
 import { ConnectionBanner } from '../components/ConnectionBanner';
@@ -96,6 +97,8 @@ export function DashboardScreen() {
   };
 
   const activeRules = rules.filter((r) => r.isActive);
+  const dynamicRules = resolveMetricRuleThresholds(rules);
+  const hardwareLocked = !device.isOnline && telemetrySource !== 'SIMULATED';
   const latestAlert = recentAlerts[0];
 
   return (
@@ -151,6 +154,7 @@ export function DashboardScreen() {
 
       <SafetyAlertBanner
         telemetry={telemetry}
+        rules={rules}
         onInspectChart={(metric) => navigateToCharts(metric)}
         onOpenRules={navigateToSecurity}
       />
@@ -219,9 +223,9 @@ export function DashboardScreen() {
                   valueText={telemetry.temperature.toFixed(1)}
                   unit="°C"
                   decimals={1}
-                  assessment={assessTemperature(telemetry.temperature)}
+                  assessment={assessTemperature(telemetry.temperature, dynamicRules.temperature)}
                   historyValues={getSeries('temperature')}
-                  thresholdValue={38}
+                  thresholdValue={dynamicRules.temperature?.threshold ?? 38}
                   previewPlacement="below"
                   previewAlign="left"
                   onHoverChange={(h) => setHoveredZone(h ? 'climate' : null)}
@@ -246,9 +250,12 @@ export function DashboardScreen() {
                   valueText={String(telemetry.soilMoisture)}
                   unit="%"
                   decimals={0}
-                  assessment={assessSoilMoisture(telemetry.soilMoisture)}
+                  assessment={assessSoilMoisture(
+                    telemetry.soilMoisture,
+                    dynamicRules.soilMoisture
+                  )}
                   historyValues={getSeries('soilMoisture')}
-                  thresholdValue={30}
+                  thresholdValue={dynamicRules.soilMoisture?.threshold ?? 30}
                   previewPlacement="above"
                   previewAlign="left"
                   onHoverChange={(h) => setHoveredZone(h ? 'climate' : null)}
@@ -321,9 +328,9 @@ export function DashboardScreen() {
                   valueText={String(telemetry.gasPpm)}
                   unit="ppm"
                   decimals={0}
-                  assessment={assessGasPpm(telemetry.gasPpm)}
+                  assessment={assessGasPpm(telemetry.gasPpm, dynamicRules.gasPpm)}
                   historyValues={getSeries('gasPpm')}
-                  thresholdValue={600}
+                  thresholdValue={dynamicRules.gasPpm?.threshold ?? 600}
                   previewPlacement="below"
                   previewAlign="left"
                   onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
@@ -335,9 +342,9 @@ export function DashboardScreen() {
                   valueText={String(telemetry.pm25)}
                   unit="µg/m³"
                   decimals={0}
-                  assessment={assessPm25(telemetry.pm25)}
+                  assessment={assessPm25(telemetry.pm25, dynamicRules.pm25)}
                   historyValues={getSeries('pm25')}
-                  thresholdValue={150}
+                  thresholdValue={dynamicRules.pm25?.threshold ?? 150}
                   previewPlacement="below"
                   previewAlign="right"
                   onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
@@ -349,9 +356,9 @@ export function DashboardScreen() {
                   valueText={telemetry.upsVoltage.toFixed(2)}
                   unit="V"
                   decimals={2}
-                  assessment={assessUpsVoltage(telemetry.upsVoltage)}
+                  assessment={assessUpsVoltage(telemetry.upsVoltage, dynamicRules.upsVoltage)}
                   historyValues={getSeries('upsVoltage')}
-                  thresholdValue={3.3}
+                  thresholdValue={dynamicRules.upsVoltage?.threshold ?? 3.3}
                   previewPlacement="above"
                   previewAlign="left"
                   onHoverChange={(h) => setHoveredZone(h ? 'safety' : null)}
@@ -382,6 +389,7 @@ export function DashboardScreen() {
                 relayState={device.relayState}
                 armedPending={armedPending}
                 relayPending={relayPending}
+                controlsDisabled={hardwareLocked}
                 onToggleArmed={(val) => void toggleSecurityArmed(val)}
                 onToggleRelay={(val) => void toggleRelay(val)}
               />

@@ -270,3 +270,16 @@
 4. **Ràng buộc bất biến:** Giữ nguyên mã PIN seed mặc định `2580`, không dùng `Alert.alert` cho luồng phản hồi chính, bảo đảm `expo-notifications` SDK 54 tương thích Web/Android/iOS, giữ nguyên layout `90%` chia `6/4` và hover z-index ở Phase 1.
 5. **Tiêu chí nghiệm thu:** `npx tsc --noEmit` đạt `0` lỗi; test trực tiếp `http://localhost:8081/` xác nhận `POST /control` (`200`), đổi PIN (`PUT /pin` `200`, báo lỗi inline với `12`, thành công với `2580`), lọc nhật ký, mở `AlertDetail` từ cả Nhật ký lẫn nút test Push trong `Cài đặt`, `0` lỗi console ở `1366x860` và `390x844`.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ không phát sinh rollback; đồng bộ tài liệu và push lên `origin/main`.
+
+---
+
+## [TRACE-24] 2026-12-02 — Nâng cấp Khép kín Dữ liệu Wokwi, Đồng bộ Ngưỡng Luật & Thông báo Đa kênh (Pre-Phase 3)
+
+1. **Mục tiêu gốc:** Khắc phục 3 điểm lệch pha giữa Backend và App trước Phase 3 theo `references/updates/note-mobile-02.md`: lấy dữ liệu ESP32 Wokwi làm Single Source of Truth (khóa công tắc khi LWT Offline), đồng bộ ngưỡng Rule động lên toàn bộ UI/Biểu đồ, chuẩn hóa hệ thống Push đa kênh như app thực thụ, và ẩn nút tắt Relay dư thừa khi Relay đang tắt.
+2. **Đặc tả chuẩn hóa:**
+   - **Backend (`server/`):** `rule-engine.service.ts` ghi `ACCESS_LOGS` (`RULE_TRIGGERED`), publish `smarthome/{code}/alerts`, dõi trạng thái `Normal -> Critical` + xóa cache khi sửa/xóa rule (`device.routes.ts`); `mqtt.service.ts` xóa Redis cache khi `KEYPAD_UNLOCK` và chống lặp vòng `RULE_TRIGGERED`; `push.queue.ts` hỗ trợ cả Expo Push API (`ExponentPushToken`) lẫn Firebase FCM trên kênh `safety_critical` & `rule_warning`.
+   - **Mobile (`mobile/`):** Mặc định `LIVE_ONLY` (`ESP32 Wokwi (Thật)`), `DoorSecurityCard` khóa công tắc khi `Offline (LWT)`, `resolveMetricRuleThresholds` đồng bộ động Rule tới `SafetyAlertBanner`, `SensorCard`, `SensorChartScreen`; bổ sung `GlobalAlertToast`, Local/Web Notifications khi có `onAlert`, và `AlertDetailScreen` hiển thị nút theo trạng thái thực tế của `relayState`.
+3. **Phân hệ chịu tác động:** `server/src/`, `mobile/src/`, `docs/04-push-notification.md`, `docs/05-uml-react-native-arch.md`, `.agents/memory/`.
+4. **Ràng buộc bất biến:** Bảo toàn EMQX Cloud Serverless + Clean Arch + MVVM + Editorial Taste UI; không để `mqtt.service.ts` lặp vòng với sự kiện `RULE_TRIGGERED`.
+5. **Tiêu chí nghiệm thu:** `server` & `mobile` `tsc --noEmit` đều exit `0`; test trực tiếp `localhost:8081` & `:3100` xác nhận LWT lock, bật/tắt rule `temp > 20 °C` đổi UI & biểu đồ ngay tức thì, `GlobalAlertToast` + `AlertDetail` + mục Web Notifications hiển thị đúng với `0` lỗi console.
+6. **Quyết định xử lý:** Đã triển khai và kiểm chứng E2E đầy đủ, kèm danh sách kiểm tra thủ công (Firebase env, EMQX ACL publish `alerts` cho `backend_service`, Wokwi Online & quyền trình duyệt/Expo Go) khi bàn giao cho người dùng.

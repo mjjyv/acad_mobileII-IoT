@@ -124,7 +124,13 @@ class MqttService {
 
   publishCommand = (
     deviceCode: string,
-    subtopic: 'cmd/relay' | 'cmd/security' | 'cmd/light' | 'cmd/shade' | 'keypad/response',
+    subtopic:
+      | 'cmd/relay'
+      | 'cmd/security'
+      | 'cmd/light'
+      | 'cmd/shade'
+      | 'keypad/response'
+      | 'alerts',
     payload: Record<string, unknown>
   ): void => {
     if (!this.client || !this.connected) {
@@ -230,6 +236,9 @@ class MqttService {
         const parsed = alertSchema.safeParse(json);
         if (!parsed.success) return;
         const { alertType, severity, message } = parsed.data;
+        if (alertType === 'RULE_TRIGGERED') {
+          return;
+        }
 
         const accessLog = await prisma.accessLog.create({
           data: {
@@ -336,6 +345,8 @@ class MqttService {
               data: { securityArmed: false, relayState: true },
             }),
           ]);
+
+          await redisCache.del(`device:${deviceCode}:latest`);
 
           this.publishCommand(deviceCode, 'keypad/response', {
             authenticated: true,
