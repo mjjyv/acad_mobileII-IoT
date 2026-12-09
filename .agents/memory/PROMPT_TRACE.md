@@ -384,3 +384,17 @@
 4. **Ràng buộc bất biến:** Không lộ secret/mật khẩu thật vào Git; không sửa đè tệp lịch sử gốc trong `references/`; giữ nguyên tệp untracked nội bộ của người dùng.
 5. **Tiêu chí nghiệm thu:** Build & typecheck pass `0` lỗi; E2E 5 tab + API smoke test pass; Secret check sạch; push `origin/main` thành công.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ Phase 4; liệt kê rõ các thao tác bàn giao cuối cùng cho người dùng (deploy Render, sync `sketch.ino` lên Wokwi, test Push nền iPhone Expo Go, hoàn thiện Báo cáo/Slide/Video).
+
+
+---
+
+## [TRACE-31] 2026-12-10 — Vá lỗi JWT Expired (`401`), Rà soát Luồng Dữ liệu E2E & Giải đáp Uptime/APK Push
+
+1. **Mục tiêu gốc:** Fix lỗi `Invalid or expired JWT token`, rà soát chi tiết luồng dữ liệu E2E + lưu ý bảo trì, kiểm tra tình trạng duy trì ping `GET /health` mỗi 10 phút và phân tích nhu cầu xuất `.apk` cho Push khi tắt app (iOS vs Android).
+2. **Đặc tả chuẩn hóa:**
+   - **Mobile Auth & 401 Recovery (`mobile/src/core/network/apiClient.ts`, `mobile/src/features/auth/useAuthStore.ts`, `mobile/src/features/security/presentation/screens/SettingsScreen.tsx`):** Bổ sung response interceptor bắt `401` (ngoại trừ `/auth/login` và `DELETE /notifications/token`) tự động xóa phiên cũ, ngắt MQTT và đưa về `LoginScreen` kèm thông báo rõ ràng; kiểm tra `exp` của JWT ngay lúc `hydrate()`; tự động yêu cầu đăng nhập lại khi người dùng đổi `apiBaseUrl` trong Cài đặt (tránh lệch `JWT_SECRET` giữa Local và Render).
+   - **Server E2E Data Flow (`server/src/services/mqtt.service.ts`, `server/src/services/rule-engine.service.ts`):** (a) Xóa cache `device:{code}:latest` khi nhận topic `status` (LWT `online`/`offline`) tránh trả `isOnline` cũ tới 5 phút; (b) Bổ sung `lastSeenAt` vào snapshot cache Redis cho khớp schema DB; (c) Gắn nhãn `source: 'server'` cho gói `alerts` do Rule Engine phát ra (`HIGH_TEMP`, `RULE_TRIGGERED`) để tránh vòng lặp tự subscribe tạo trùng `AccessLog` và trùng Push; (d) Bổ sung `severity`, `message`, `createdAt`, `channelId` vào payload Push để `AlertDetailScreen` hiển thị đúng mức độ và thời điểm gốc.
+3. **Phân hệ chịu tác động:** `mobile/src/core/network/apiClient.ts`, `mobile/src/features/auth/useAuthStore.ts`, `mobile/src/features/security/presentation/screens/SettingsScreen.tsx`, `server/src/services/mqtt.service.ts`, `server/src/services/rule-engine.service.ts`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Không thay đổi hợp đồng 13 nhánh topic MQTT hay schema Prisma; không lộ secret; giữ nguyên `editorial-taste-ui` và Clean Architecture.
+5. **Tiêu chí nghiệm thu:** `mobile` (`tsc --noEmit`), `server` (`tsc --noEmit` & `npm run build`) đều thoát mã `0`; secret scan sạch; commit & push lên `origin/main`.
+6. **Quyết định xử lý:** Đã vá toàn bộ lỗi JWT + 4 điểm E2E trên Server, xác minh build xanh và giải đáp đầy đủ về UptimeRobot/Cron và nhu cầu build `.apk` (Android vs iOS) cho Push nền.

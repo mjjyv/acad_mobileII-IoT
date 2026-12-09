@@ -81,13 +81,17 @@ export function SettingsScreen() {
     const cleanPass = passInput.trim();
     const cleanCode = codeInput.trim() || 'ESP32_SH_01';
 
-    await updateSettings({
+    const { requireReauth } = await updateSettings({
       apiBaseUrl: parsed.data.apiBaseUrl,
       mqttWsUrl: parsed.data.wsUrl,
       mqttUser: parsed.data.username,
       mqttPass: cleanPass,
       deviceCode: cleanCode,
     });
+
+    if (requireReauth) {
+      return;
+    }
 
     await initRealtime({
       wsUrl: parsed.data.wsUrl,

@@ -39,6 +39,7 @@ const alertSchema = z.object({
   alertType: z.string().min(1),
   severity: z.string().default('HIGH'),
   message: z.string().min(1),
+  source: z.string().optional(),
 });
 
 const keypadReqSchema = z.object({
@@ -155,6 +156,7 @@ class MqttService {
           where: { deviceCode },
           data: { isOnline, lastSeenAt: new Date() },
         });
+        await redisCache.del(`device:${deviceCode}:latest`);
         return;
       }
 
@@ -222,6 +224,7 @@ class MqttService {
             mode: updatedDevice.lightMode,
           },
           shadePercent: updatedDevice.shadePercent,
+          lastSeenAt: updatedDevice.lastSeenAt?.toISOString() ?? log.recordedAt.toISOString(),
           sensors,
           security,
           recordedAt: log.recordedAt.toISOString(),
@@ -235,8 +238,8 @@ class MqttService {
       if (subtopic === 'alerts') {
         const parsed = alertSchema.safeParse(json);
         if (!parsed.success) return;
-        const { alertType, severity, message } = parsed.data;
-        if (alertType === 'RULE_TRIGGERED') {
+        const { alertType, severity, message, source } = parsed.data;
+        if (source === 'server' || alertType === 'RULE_TRIGGERED') {
           return;
         }
         if (alertType === 'HIGH_TEMP') {
@@ -258,8 +261,12 @@ class MqttService {
           body: message,
           data: {
             alertType,
+            severity,
+            message,
+            channelId: 'safety_critical',
             deviceCode,
             alertId: accessLog.id.toString(),
+            createdAt: accessLog.createdAt.toISOString(),
             screen: 'AlertDetail',
           },
         });
@@ -374,14 +381,19 @@ class MqttService {
 
           if (isLocked) {
             await redisCache.del(failKey);
+            const keypadAlertBody = `Thiết bị ${deviceCode} bị nhập sai mã PIN 3 lần liên tiếp và đã khóa 30s.`;
             await enqueuePushAlert({
               userId: device.userId,
               title: '[CẢNH BÁO AN NINH] Dò mã PIN Keypad!',
-              body: `Thiết bị ${deviceCode} bị nhập sai mã PIN 3 lần liên tiếp và đã khóa 30s.`,
+              body: keypadAlertBody,
               data: {
                 alertType: 'KEYPAD_FAIL',
+                severity: 'CRITICAL',
+                message: keypadAlertBody,
+                channelId: 'safety_critical',
                 deviceCode,
                 alertId: accessLog.id.toString(),
+                createdAt: accessLog.createdAt.toISOString(),
                 screen: 'AlertDetail',
               },
             });

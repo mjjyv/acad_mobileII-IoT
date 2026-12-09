@@ -173,6 +173,7 @@ export async function evaluateTelemetryRules(
         alertType: 'RULE_TRIGGERED',
         severity: meta.severity,
         message: bodyText,
+        source: 'server',
       });
 
       await enqueuePushAlert({
@@ -182,10 +183,12 @@ export async function evaluateTelemetryRules(
         data: {
           alertType: 'RULE_TRIGGERED',
           severity: meta.severity,
+          message: bodyText,
           channelId,
           deviceCode: device.deviceCode,
           metric: rule.metric,
           alertId: accessLog.id.toString(),
+          createdAt: accessLog.createdAt.toISOString(),
           screen: 'AlertDetail',
         },
       });
@@ -247,6 +250,7 @@ export async function evaluateTelemetryRules(
             alertType: 'HIGH_TEMP',
             severity: 'HIGH',
             message,
+            source: 'server',
           });
 
           await enqueuePushAlert({
@@ -256,10 +260,12 @@ export async function evaluateTelemetryRules(
             data: {
               alertType: 'HIGH_TEMP',
               severity: 'HIGH',
+              message,
               channelId: 'safety_critical',
               deviceCode: device.deviceCode,
               metric: 'temperature',
               alertId: accessLog.id.toString(),
+              createdAt: accessLog.createdAt.toISOString(),
               screen: 'AlertDetail',
             },
           });

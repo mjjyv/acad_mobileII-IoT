@@ -6,11 +6,59 @@ import {
   extractApiErrorMessage,
   setApiAuthToken,
   setApiBaseUrl,
+  setUnauthorizedHandler,
 } from '@/core/network/apiClient';
 import { mqttService } from '@/core/network/mqttService';
 import { unregisterDevicePushToken } from '@/core/services/pushNotificationService';
 
 const STORAGE_KEY = 'smarthome_auth_v1';
+
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+
+function decodeBase64Url(input: string): string | null {
+  try {
+    const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = normalized.length % 4;
+    const padded = pad ? normalized + '='.repeat(4 - pad) : normalized;
+    if (typeof globalThis.atob === 'function') {
+      return globalThis.atob(padded);
+    }
+    let output = '';
+    for (let i = 0; i < padded.length; i += 4) {
+      const c1 = BASE64_CHARS.indexOf(padded[i]);
+      const c2 = BASE64_CHARS.indexOf(padded[i + 1]);
+      const c3 = BASE64_CHARS.indexOf(padded[i + 2]);
+      const c4 = BASE64_CHARS.indexOf(padded[i + 3]);
+      if (c1 < 0 || c2 < 0 || c3 < 0 || c4 < 0) return null;
+      const n = (c1 << 18) | (c2 << 12) | ((c3 & 63) << 6) | (c4 & 63);
+      output += String.fromCharCode((n >> 16) & 255);
+      if (c3 !== 64) output += String.fromCharCode((n >> 8) & 255);
+      if (c4 !== 64) output += String.fromCharCode(n & 255);
+    }
+    return output;
+  } catch {
+    return null;
+  }
+}
+
+function isJwtExpired(token: string, skewSeconds = 30): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 3) return true;
+  const decoded = decodeBase64Url(parts[1]);
+  if (!decoded) return true;
+  try {
+    const payload = JSON.parse(decoded) as { exp?: number };
+    if (typeof payload.exp !== 'number') return false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    return payload.exp <= nowSec + skewSeconds;
+  } catch {
+    return true;
+  }
+}
+
+function normalizeUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
 
 export interface AuthUser {
   id: string;
@@ -49,7 +97,8 @@ interface AuthStore extends PersistedAuthState {
     mqttUser: string;
     mqttPass: string;
     deviceCode: string;
-  }) => Promise<void>;
+  }) => Promise<{ requireReauth: boolean }>;
+  handleSessionExpired: (reason?: string) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -80,17 +129,31 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         const parsed = JSON.parse(raw) as Partial<PersistedAuthState>;
         const apiBaseUrl = parsed.apiBaseUrl || DEFAULT_CONFIG.apiBaseUrl;
         setApiBaseUrl(apiBaseUrl);
-        if (parsed.accessToken) {
-          setApiAuthToken(parsed.accessToken);
-        }
-        set({
-          accessToken: parsed.accessToken ?? null,
-          user: parsed.user ?? null,
+
+        const rawToken = parsed.accessToken ?? null;
+        const tokenExpired = rawToken ? isJwtExpired(rawToken) : false;
+        const validToken = tokenExpired ? null : rawToken;
+        const validUser = tokenExpired ? null : (parsed.user ?? null);
+
+        setApiAuthToken(validToken);
+
+        const hydratedState: PersistedAuthState = {
+          accessToken: validToken,
+          user: validUser,
           deviceCode: parsed.deviceCode || DEFAULT_CONFIG.deviceCode,
           apiBaseUrl,
           mqttWsUrl: parsed.mqttWsUrl || DEFAULT_CONFIG.mqttWsUrl,
           mqttUser: parsed.mqttUser || DEFAULT_CONFIG.mqttUser,
           mqttPass: parsed.mqttPass || DEFAULT_CONFIG.mqttPass,
+        };
+
+        if (tokenExpired) {
+          await savePersisted(hydratedState);
+        }
+
+        set({
+          ...hydratedState,
+          error: tokenExpired ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' : null,
           hydrated: true,
         });
         return;
@@ -139,18 +202,57 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   updateSettings: async (params) => {
     const s = get();
-    setApiBaseUrl(params.apiBaseUrl.trim());
+    const nextApiUrl = params.apiBaseUrl.trim();
+    const apiChanged = normalizeUrl(nextApiUrl) !== normalizeUrl(s.apiBaseUrl);
+    setApiBaseUrl(nextApiUrl);
+
+    if (apiChanged) {
+      mqttService.disconnect();
+      setApiAuthToken(null);
+    }
+
     const nextState: PersistedAuthState = {
-      accessToken: s.accessToken,
-      user: s.user,
+      accessToken: apiChanged ? null : s.accessToken,
+      user: apiChanged ? null : s.user,
       deviceCode: params.deviceCode.trim() || DEFAULT_CONFIG.deviceCode,
-      apiBaseUrl: params.apiBaseUrl.trim(),
+      apiBaseUrl: nextApiUrl,
       mqttWsUrl: params.mqttWsUrl.trim(),
       mqttUser: params.mqttUser.trim(),
       mqttPass: params.mqttPass.trim(),
     };
     await savePersisted(nextState);
-    set(nextState);
+    set({
+      ...nextState,
+      ...(apiChanged
+        ? {
+            pushToken: null,
+            error: 'Đã đổi địa chỉ API Server. Vui lòng đăng nhập lại.',
+          }
+        : {}),
+    });
+    return { requireReauth: apiChanged };
+  },
+
+  handleSessionExpired: async (reason) => {
+    const { apiBaseUrl, mqttWsUrl, mqttUser, mqttPass, deviceCode, accessToken } = get();
+    if (!accessToken) return;
+    mqttService.disconnect();
+    setApiAuthToken(null);
+    await savePersisted({
+      accessToken: null,
+      user: null,
+      deviceCode,
+      apiBaseUrl,
+      mqttWsUrl,
+      mqttUser,
+      mqttPass,
+    });
+    set({
+      accessToken: null,
+      user: null,
+      pushToken: null,
+      error: reason || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+    });
   },
 
   logout: async () => {
@@ -172,3 +274,5 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+setUnauthorizedHandler((reason) => useAuthStore.getState().handleSessionExpired(reason));
