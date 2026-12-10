@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,11 @@ import {
   WindIcon,
   ZapIcon,
 } from '@/core/components/AppIcons';
+import {
+  getWebNotificationPermission,
+  requestWebNotificationPermission,
+  type WebPermissionStatus,
+} from '@/core/services/pushNotificationService';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import {
@@ -75,11 +81,14 @@ export function DashboardScreen() {
   } = useDashboardStore();
 
   const [hoveredZone, setHoveredZone] = useState<'climate' | 'safety' | null>(null);
+  const [webNotifPerm, setWebNotifPerm] = useState<WebPermissionStatus>(() =>
+    getWebNotificationPermission()
+  );
 
   useEffect(() => {
-    const intervalMs = mqttStatus === 'CONNECTED' ? 15000 : 5000;
+    const intervalMs = mqttStatus === 'CONNECTED' ? 10000 : 3000;
     const timer = setInterval(() => {
-      if (mqttStatus === 'CONNECTED' && Date.now() - lastLiveMqttAt < 15000) {
+      if (mqttStatus === 'CONNECTED' && Date.now() - lastLiveMqttAt < 8000) {
         return;
       }
       void refreshLatest(deviceCode);
@@ -117,12 +126,22 @@ export function DashboardScreen() {
     >
       <View style={styles.editorialHeader}>
         <Text style={styles.pageTitle}>Giám sát</Text>
-        <Text style={styles.metaLine}>
-          {telemetry?.recordedAt
-            ? `Cập nhật ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
-            : 'Đang chờ dữ liệu'}
-          {telemetrySource === 'SIMULATED' ? ' · Mô phỏng' : ''}
-        </Text>
+        <View style={styles.headerMetaRight}>
+          {Platform.OS === 'web' && webNotifPerm === 'default' ? (
+            <TouchableOpacity
+              style={styles.enableNotifPill}
+              onPress={() => void requestWebNotificationPermission().then(setWebNotifPerm)}
+            >
+              <Text style={styles.enableNotifText}>Bật thông báo trình duyệt</Text>
+            </TouchableOpacity>
+          ) : null}
+          <Text style={styles.metaLine}>
+            {telemetry?.recordedAt
+              ? `Cập nhật ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
+              : 'Đang chờ dữ liệu'}
+            {telemetrySource === 'SIMULATED' ? ' · Mô phỏng' : ''}
+          </Text>
+        </View>
       </View>
 
       {activeSpike ? (
@@ -445,10 +464,29 @@ const styles = StyleSheet.create({
   editorialHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
     marginBottom: spacing.md,
+  },
+  headerMetaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  enableNotifPill: {
+    backgroundColor: colors.accentBg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  enableNotifText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
   },
   metaLine: {
     fontSize: 13,

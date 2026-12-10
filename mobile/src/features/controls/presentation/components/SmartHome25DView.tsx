@@ -35,6 +35,8 @@ interface SmartHome25DViewProps {
   onQuickToggleShade: () => void;
 }
 
+const SVG_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+
 function getLightColorHex(mode: LightMode): string {
   if (mode === 'WARM') return '#F59E0B';
   if (mode === 'COOL') return '#38BDF8';
@@ -110,12 +112,15 @@ export function SmartHome25DView({
 
   const lightActive = device.lightOn && device.lightBrightness > 0;
   const lightColor = getLightColorHex(device.lightMode);
-  const lightOpacity = lightActive ? 0.12 + (device.lightBrightness / 100) * 0.34 : 0;
+  const lightOpacity = lightActive ? 0.14 + (device.lightBrightness / 100) * 0.34 : 0;
 
   // Shade blind height on right window: 0% open = full blind, 100% open = rolled up
   const closedRatio = Math.max(0, Math.min(1, 1 - device.shadePercent / 100));
-  const winLeftBottomY = 82 + closedRatio * (122 - 82);
-  const winRightBottomY = 104 + closedRatio * (144 - 104);
+  const winLeftBottomY = 92 + closedRatio * (140 - 92);
+  const winRightBottomY = 122 + closedRatio * (170 - 122);
+
+  const door1Color = door1Alert ? colors.danger : door1Open ? colors.warning : colors.success;
+  const door2Color = door2Alert ? colors.danger : door2Open ? colors.warning : colors.success;
 
   const metricPills = [
     {
@@ -172,221 +177,144 @@ export function SmartHome25DView({
       </View>
 
       <View style={styles.svgStage}>
-        <Svg width="100%" height={252} viewBox="0 0 420 252">
-          {/* Ground isometric base */}
+        <Svg width="100%" height={336} viewBox="0 0 500 312">
+          {/* Isometric ground shadow */}
           <Polygon
-            points="210,126 368,186 210,242 52,186"
+            points="250,148 424,218 250,286 76,218"
             fill="#F0EEE8"
             stroke="#E2DFD7"
             strokeWidth="1"
           />
 
-          {/* Roof architectural frame */}
+          {/* Roof frame lines */}
           <Line
-            x1="210"
+            x1="250"
             y1="16"
-            x2="86"
-            y2="74"
+            x2="104"
+            y2="86"
             stroke={anyCritical ? colors.danger : '#8E8E8A'}
-            strokeWidth="1.4"
-            strokeDasharray="4 3"
+            strokeWidth="1.5"
+            strokeDasharray="5 3"
           />
           <Line
-            x1="210"
+            x1="250"
             y1="16"
-            x2="334"
-            y2="74"
+            x2="396"
+            y2="86"
             stroke={anyCritical ? colors.danger : '#8E8E8A'}
-            strokeWidth="1.4"
-            strokeDasharray="4 3"
+            strokeWidth="1.5"
+            strokeDasharray="5 3"
           />
           <Line
-            x1="210"
+            x1="250"
             y1="16"
-            x2="210"
-            y2="48"
+            x2="250"
+            y2="52"
             stroke="#8E8E8A"
             strokeWidth="1.2"
             strokeDasharray="3 3"
           />
 
-          {/* Roof Shield / Security Indicator */}
-          <G transform="translate(198, 12)">
+          {/* Roof Security Shield */}
+          <G transform="translate(238, 12)">
             <Path
-              d="M12 2l8 3.2v5.5c0 5-3.4 9.1-8 10.6C7.4 19.8 4 15.7 4 10.7V5.2L12 2z"
+              d="M12 2l8.5 3.4v5.8c0 5.3-3.6 9.6-8.5 11.2-4.9-1.6-8.5-5.9-8.5-11.2V5.4L12 2z"
               fill={overallBg}
               stroke={overallColor}
-              strokeWidth="1.5"
+              strokeWidth="1.6"
             />
           </G>
 
-          {/* Back-Left Wall */}
+          {/* Back-Left Wall (2 Doors) */}
           <Polygon
-            points="210,48 92,96 92,172 210,124"
+            points="250,52 112,110 112,202 250,144"
             fill={highTemp ? '#FEF5EC' : '#F6F4EF'}
             stroke="#D6D3C9"
-            strokeWidth="1.2"
+            strokeWidth="1.3"
           />
 
-          {/* Back-Right Wall */}
+          {/* Back-Right Wall (Servo Window) */}
           <Polygon
-            points="210,48 328,96 328,172 210,124"
+            points="250,52 388,110 388,202 250,144"
             fill={highTemp ? '#FCEEE0' : '#ECE9E0'}
             stroke="#D6D3C9"
-            strokeWidth="1.2"
+            strokeWidth="1.3"
           />
 
           {/* Interior Floor */}
           <Polygon
-            points="210,124 328,172 210,218 92,172"
+            points="250,144 388,202 250,260 112,202"
             fill="#E7E3D8"
             stroke="#D6D3C9"
-            strokeWidth="1.2"
+            strokeWidth="1.3"
           />
-
-          {/* Indoor Climate Pill on Back-Left Wall */}
-          <G transform="translate(152, 66)">
-            <Rect
-              x="0"
-              y="0"
-              width="52"
-              height="20"
-              rx="10"
-              fill={highTemp ? colors.warningBg : '#FFFFFF'}
-              stroke={highTemp ? colors.warning : '#D6D3C9'}
-              strokeWidth="1"
-            />
-            <SvgText
-              x="26"
-              y="13.5"
-              fontSize="9"
-              fontWeight="700"
-              fill={highTemp ? colors.warning : '#191919'}
-              textAnchor="middle"
-            >
-              {temp !== null ? `${temp.toFixed(0)}°C` : '—'}
-              {hum !== null ? ` · ${hum.toFixed(0)}%` : ''}
-            </SvgText>
-          </G>
 
           {/* NeoPixel Light Pool & Cone */}
           {lightActive ? (
             <>
               <Ellipse
-                cx="210"
-                cy="170"
-                rx={46 + (device.lightBrightness / 100) * 30}
-                ry={18 + (device.lightBrightness / 100) * 12}
+                cx="250"
+                cy="204"
+                rx={54 + (device.lightBrightness / 100) * 34}
+                ry={22 + (device.lightBrightness / 100) * 14}
                 fill={lightColor}
                 fillOpacity={lightOpacity * 0.85}
               />
               <Polygon
-                points="210,76 142,174 278,174"
+                points="250,86 168,206 332,206"
                 fill={lightColor}
                 fillOpacity={lightOpacity}
               />
             </>
           ) : null}
 
-          {/* Air Quality / Gas Smoke Haze inside room when elevated */}
-          {highGas || highPm25 ? (
-            <G>
-              <Ellipse
-                cx="198"
-                cy="128"
-                rx="32"
-                ry="12"
-                fill={highGas ? colors.danger : colors.warning}
-                fillOpacity={0.22}
-              />
-              <Ellipse
-                cx="228"
-                cy="140"
-                rx="26"
-                ry="10"
-                fill={highGas ? colors.danger : colors.warning}
-                fillOpacity={0.18}
-              />
-              <SvgText
-                x="210"
-                y="133"
-                fontSize="9"
-                fontWeight="700"
-                fill={highGas ? colors.danger : colors.warning}
-                textAnchor="middle"
-              >
-                {highGas ? `GAS ${gas} ppm` : `PM2.5 ${pm25}`}
-              </SvgText>
-            </G>
-          ) : null}
-
-          {/* Door 1 (Main Door) on Left Wall */}
+          {/* Door 2 (Cửa phụ — Left side of left wall) */}
           <Polygon
-            points="132,98 164,85 164,142 132,155"
-            fill={door1Alert ? '#FEE2E2' : door1Open ? '#FEF3C7' : '#D9D5CA'}
-            stroke={door1Alert ? colors.danger : door1Open ? colors.warning : '#6B6B6B'}
-            strokeWidth="1.3"
+            points="128,122 162,108 162,180 128,194"
+            fill={door2Alert ? '#FEE2E2' : door2Open ? '#FEF3C7' : '#DCD8CE'}
+            stroke={door2Alert ? colors.danger : door2Open ? colors.warning : '#575754'}
+            strokeWidth="1.5"
+          />
+          {door2Open ? (
+            <Polygon
+              points="162,108 182,120 182,190 162,180"
+              fill={door2Alert ? colors.danger : colors.warning}
+              fillOpacity={0.82}
+            />
+          ) : (
+            <Circle cx="136" cy="158" r="2.4" fill="#191919" />
+          )}
+
+          {/* Door 1 (Cửa chính — Center-right of left wall) */}
+          <Polygon
+            points="184,99 224,82 224,155 184,172"
+            fill={door1Alert ? '#FEE2E2' : door1Open ? '#FEF3C7' : '#D5D0C5'}
+            stroke={door1Alert ? colors.danger : door1Open ? colors.warning : '#575754'}
+            strokeWidth="1.6"
           />
           {door1Open ? (
             <Polygon
-              points="164,85 184,96 184,152 164,142"
+              points="224,82 246,96 246,166 224,155"
               fill={door1Alert ? colors.danger : colors.warning}
-              fillOpacity={0.8}
+              fillOpacity={0.82}
             />
           ) : (
-            <Circle cx="139" cy="126" r="2.2" fill="#191919" />
+            <Circle cx="193" cy="136" r="2.6" fill="#191919" />
           )}
 
-          {/* Window 2 (Hall 2) on Left Wall */}
+          {/* Motorized Servo Window & Shade on Right Wall */}
           <Polygon
-            points="100,111 120,103 120,131 100,139"
-            fill={door2Alert ? colors.danger : door2Open ? colors.warning : '#D9E5EC'}
-            stroke={door2Alert ? colors.danger : door2Open ? colors.warning : '#6B6B6B'}
-            strokeWidth="1.2"
-          />
-
-          {/* HC-SR04 Proximity Radar Arcs outside Door 1 */}
-          <G>
-            <Path
-              d="M96 158 Q88 166 96 174"
-              fill="none"
-              stroke={nearObject ? colors.warning : '#B8B5AC'}
-              strokeWidth={nearObject ? '2' : '1.2'}
-              strokeLinecap="round"
-            />
-            <Path
-              d="M88 153 Q77 166 88 179"
-              fill="none"
-              stroke={nearObject ? colors.warning : '#C8C5BC'}
-              strokeWidth={nearObject ? '1.8' : '1'}
-              strokeLinecap="round"
-            />
-            <SvgText
-              x="76"
-              y="194"
-              fontSize="8.5"
-              fontWeight="600"
-              fill={nearObject ? colors.warning : '#6B6B6B'}
-              textAnchor="middle"
-            >
-              {dist !== null ? `${dist.toFixed(0)} cm` : '—'}
-            </SvgText>
-          </G>
-
-          {/* Servo Motorized Window & Shade on Right Wall */}
-          <Polygon
-            points="240,82 298,104 298,144 240,122"
+            points="286,92 360,123 360,171 286,140"
             fill="#CFE3EE"
-            stroke="#6B6B6B"
-            strokeWidth="1.3"
+            stroke="#575754"
+            strokeWidth="1.5"
           />
-          {/* Sun glow through open window */}
           {device.shadePercent >= 50 ? (
-            <Circle cx="284" cy="116" r="6" fill="#FDE68A" fillOpacity={0.85} />
+            <Circle cx="342" cy="136" r="7" fill="#FDE68A" fillOpacity={0.9} />
           ) : null}
           {closedRatio > 0.02 ? (
             <Polygon
-              points={`240,82 298,104 298,${winRightBottomY.toFixed(1)} 240,${winLeftBottomY.toFixed(1)}`}
+              points={`286,92 360,123 360,${winRightBottomY.toFixed(1)} 286,${winLeftBottomY.toFixed(1)}`}
               fill="#8E8E8A"
               fillOpacity={0.92}
               stroke="#575754"
@@ -395,45 +323,243 @@ export function SmartHome25DView({
           ) : null}
 
           {/* Ceiling Pendant NeoPixel RGB */}
-          <Line x1="210" y1="48" x2="210" y2="68" stroke="#191919" strokeWidth="1.8" />
-          <Polygon points="202,68 218,68 214,62 206,62" fill="#191919" />
+          <Line x1="250" y1="52" x2="250" y2="76" stroke="#191919" strokeWidth="2" />
+          <Polygon points="241,76 259,76 255,69 245,69" fill="#191919" />
           <Circle
-            cx="210"
-            cy="73"
-            r="6.5"
+            cx="250"
+            cy="82"
+            r="7.5"
             fill={lightActive ? lightColor : '#D6D3C9'}
             stroke="#191919"
-            strokeWidth="1.2"
+            strokeWidth="1.4"
           />
 
-          {/* Front-Left Garden Bed (Soil Moisture + Irrigation Relay) */}
-          <G>
-            <Polygon
-              points="134,192 176,209 152,221 110,204"
-              fill={drySoil ? '#E7CFA8' : '#C8DEC4'}
-              stroke={drySoil ? colors.warning : colors.success}
+          {/* Air Quality / Gas Pill inside room when elevated */}
+          {highGas || highPm25 ? (
+            <G transform="translate(200, 144)">
+              <Rect
+                x="0"
+                y="0"
+                width="100"
+                height="24"
+                rx="12"
+                fill={highGas ? colors.dangerBg : colors.warningBg}
+                stroke={highGas ? colors.danger : colors.warning}
+                strokeWidth="1.2"
+              />
+              <SvgText
+                x="50"
+                y="15.5"
+                fontFamily={SVG_FONT}
+                fontSize="11"
+                fontWeight="700"
+                fill={highGas ? colors.danger : colors.warning}
+                textAnchor="middle"
+              >
+                {highGas ? `Gas ${gas} ppm` : `PM2.5 · ${pm25}`}
+              </SvgText>
+            </G>
+          ) : null}
+
+          {/* === CLEAN EXTERNAL CALLOUTS (ZERO OVERLAP) === */}
+
+          {/* Top-Left: Indoor Climate Pill */}
+          <G transform="translate(12, 22)">
+            <Rect
+              x="0"
+              y="0"
+              width="116"
+              height="28"
+              rx="14"
+              fill={highTemp ? colors.warningBg : '#FFFFFF'}
+              stroke={highTemp ? colors.warning : '#D6D3C9'}
               strokeWidth="1.2"
             />
-            {/* Plant sprouts */}
+            <SvgText
+              x="58"
+              y="18"
+              fontFamily={SVG_FONT}
+              fontSize="11.5"
+              fontWeight="700"
+              fill={highTemp ? colors.warning : '#191919'}
+              textAnchor="middle"
+            >
+              {temp !== null ? `${temp.toFixed(1)}°C` : '—'}
+              {hum !== null ? ` · ${hum.toFixed(0)}%` : ''}
+            </SvgText>
+          </G>
+
+          {/* Left Margin: Door 1 & Door 2 Status Pills */}
+          <G transform="translate(12, 92)">
+            <Rect
+              x="0"
+              y="0"
+              width="90"
+              height="24"
+              rx="12"
+              fill={door1Alert ? colors.dangerBg : '#FFFFFF'}
+              stroke={door1Alert ? colors.danger : '#D6D3C9'}
+              strokeWidth="1.1"
+            />
+            <Circle cx="12" cy="12" r="3.5" fill={door1Color} />
+            <SvgText
+              x="22"
+              y="15.5"
+              fontFamily={SVG_FONT}
+              fontSize="10.5"
+              fontWeight="600"
+              fill={door1Alert ? colors.danger : '#191919'}
+            >
+              Cửa 1: {door1Open ? 'Mở' : 'Đóng'}
+            </SvgText>
+          </G>
+
+          <G transform="translate(12, 124)">
+            <Rect
+              x="0"
+              y="0"
+              width="90"
+              height="24"
+              rx="12"
+              fill={door2Alert ? colors.dangerBg : '#FFFFFF'}
+              stroke={door2Alert ? colors.danger : '#D6D3C9'}
+              strokeWidth="1.1"
+            />
+            <Circle cx="12" cy="12" r="3.5" fill={door2Color} />
+            <SvgText
+              x="22"
+              y="15.5"
+              fontFamily={SVG_FONT}
+              fontSize="10.5"
+              fontWeight="600"
+              fill={door2Alert ? colors.danger : '#191919'}
+            >
+              Cửa 2: {door2Open ? 'Mở' : 'Đóng'}
+            </SvgText>
+          </G>
+
+          {/* Lower-Left: HC-SR04 Proximity Radar */}
+          <G transform="translate(46, 178)">
             <Path
-              d="M142 205 v-10 M142 199 c0-4 4-6 7-6 c0 4-3 6-7 6 M142 201 c0-3-3-5-6-5 c0 3 2 5 6 5"
+              d="M36 6 Q26 16 36 26"
+              fill="none"
+              stroke={nearObject ? colors.warning : '#B8B5AC'}
+              strokeWidth={nearObject ? '2.2' : '1.4'}
+              strokeLinecap="round"
+            />
+            <Path
+              d="M27 1 Q14 16 27 31"
+              fill="none"
+              stroke={nearObject ? colors.warning : '#C8C5BC'}
+              strokeWidth={nearObject ? '2' : '1.2'}
+              strokeLinecap="round"
+            />
+            <SvgText
+              x="16"
+              y="46"
+              fontFamily={SVG_FONT}
+              fontSize="11"
+              fontWeight="600"
+              fill={nearObject ? colors.warning : '#6B6B6B'}
+              textAnchor="middle"
+            >
+              {dist !== null ? `${dist.toFixed(0)} cm` : '—'}
+            </SvgText>
+          </G>
+
+          {/* Right Margin: Shade Pill */}
+          <G transform="translate(402, 96)">
+            <Rect
+              x="0"
+              y="0"
+              width="86"
+              height="26"
+              rx="13"
+              fill="#FFFFFF"
+              stroke="#D6D3C9"
+              strokeWidth="1.1"
+            />
+            <SvgText
+              x="43"
+              y="16.5"
+              fontFamily={SVG_FONT}
+              fontSize="11"
+              fontWeight="600"
+              fill="#191919"
+              textAnchor="middle"
+            >
+              Rèm {device.shadePercent}%
+            </SvgText>
+          </G>
+
+          {/* Right Margin: UPS Power Box */}
+          <G transform="translate(402, 134)">
+            <Rect
+              x="0"
+              y="0"
+              width="86"
+              height="44"
+              rx="10"
+              fill={lowUps ? colors.dangerBg : '#FFFFFF'}
+              stroke={lowUps ? colors.danger : '#D6D3C9'}
+              strokeWidth="1.2"
+            />
+            <Circle
+              cx="16"
+              cy="15"
+              r="3.5"
+              fill={lowUps ? colors.danger : colors.success}
+            />
+            <SvgText
+              x="25"
+              y="18.5"
+              fontFamily={SVG_FONT}
+              fontSize="11"
+              fontWeight="700"
+              fill="#191919"
+            >
+              UPS
+            </SvgText>
+            <SvgText
+              x="43"
+              y="35"
+              fontFamily={SVG_FONT}
+              fontSize="11.5"
+              fontWeight="700"
+              fill={lowUps ? colors.danger : '#6B6B6B'}
+              textAnchor="middle"
+            >
+              {ups !== null ? `${ups.toFixed(2)} V` : '—'}
+            </SvgText>
+          </G>
+
+          {/* Bottom-Left: Garden Patch (Soil Moisture + Pump Relay) */}
+          <G>
+            <Polygon
+              points="154,232 206,254 176,268 124,246"
+              fill={drySoil ? '#E7CFA8' : '#C8DEC4'}
               stroke={drySoil ? colors.warning : colors.success}
-              strokeWidth="1.5"
+              strokeWidth="1.3"
+            />
+            <Path
+              d="M162 248 v-12 M162 241 c0-5 5-7 8-7 c0 5-3 7-8 7 M162 243 c0-4-4-6-7-6 c0 4 3 6 7 6"
+              stroke={drySoil ? colors.warning : colors.success}
+              strokeWidth="1.7"
               fill="none"
               strokeLinecap="round"
             />
-            {/* Water droplets when Relay / Pump is ON */}
             {device.relayState ? (
               <G>
-                <Circle cx="134" cy="187" r="2" fill="#0284C7" />
-                <Circle cx="148" cy="184" r="2" fill="#0284C7" />
-                <Circle cx="156" cy="191" r="1.8" fill="#0284C7" />
+                <Circle cx="152" cy="227" r="2.2" fill="#0284C7" />
+                <Circle cx="168" cy="224" r="2.2" fill="#0284C7" />
+                <Circle cx="177" cy="231" r="2" fill="#0284C7" />
               </G>
             ) : null}
             <SvgText
-              x="143"
-              y="234"
-              fontSize="8.5"
+              x="164"
+              y="288"
+              fontFamily={SVG_FONT}
+              fontSize="11"
               fontWeight="600"
               fill={drySoil ? colors.warning : '#6B6B6B'}
               textAnchor="middle"
@@ -442,56 +568,35 @@ export function SmartHome25DView({
             </SvgText>
           </G>
 
-          {/* Exterior Right UPS Power Box */}
-          <G transform="translate(338, 128)">
+          {/* Bottom-Right: Relay Pill */}
+          <G transform="translate(268, 266)">
             <Rect
               x="0"
               y="0"
-              width="48"
-              height="32"
-              rx="6"
-              fill={lowUps ? colors.dangerBg : '#FFFFFF'}
-              stroke={lowUps ? colors.danger : '#D6D3C9'}
+              width="98"
+              height="26"
+              rx="13"
+              fill="#FFFFFF"
+              stroke={intrusionActive ? colors.danger : device.relayState ? colors.success : '#D6D3C9'}
               strokeWidth="1.2"
             />
             <Circle
-              cx="11"
-              cy="11"
-              r="3"
-              fill={lowUps ? colors.danger : colors.success}
+              cx="15"
+              cy="13"
+              r="4.5"
+              fill={intrusionActive ? colors.danger : device.relayState ? colors.success : '#B8B5AC'}
             />
-            <SvgText x="18" y="14" fontSize="8.5" fontWeight="700" fill="#191919">
-              UPS
-            </SvgText>
             <SvgText
-              x="24"
-              y="26"
-              fontSize="8.5"
+              x="26"
+              y="17"
+              fontFamily={SVG_FONT}
+              fontSize="11"
               fontWeight="700"
-              fill={lowUps ? colors.danger : '#6B6B6B'}
-              textAnchor="middle"
+              fill="#191919"
             >
-              {ups !== null ? `${ups.toFixed(1)}V` : '—'}
+              Relay {device.relayState ? 'ON' : 'OFF'}
             </SvgText>
           </G>
-
-          {/* Relay Status Dot on Floor Front Edge */}
-          <Circle
-            cx="210"
-            cy="202"
-            r="5.5"
-            fill={intrusionActive ? colors.danger : device.relayState ? colors.success : '#B8B5AC'}
-            stroke="#FFFFFF"
-            strokeWidth="1.8"
-          />
-
-          {/* Compact Isometric Callouts */}
-          <SvgText x="268" y="158" fontSize="9" fill="#191919" fontWeight="600" textAnchor="middle">
-            Rèm {device.shadePercent}%
-          </SvgText>
-          <SvgText x="224" y="205" fontSize="9" fill="#191919" fontWeight="600">
-            Relay {device.relayState ? 'ON' : 'OFF'}
-          </SvgText>
         </Svg>
       </View>
 
@@ -605,7 +710,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingVertical: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },

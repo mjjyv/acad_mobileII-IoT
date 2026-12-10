@@ -113,6 +113,81 @@ function getRuleSeverity(metric: AutomationRule['metric']): SecurityAlert['sever
   return 'HIGH';
 }
 
+const LIVE_ALERT_DEDUP_MS = 30000;
+const liveAlertCooldowns: Record<string, number> = {};
+
+function markAlertDispatched(alertType: string) {
+  liveAlertCooldowns[alertType] = Date.now();
+}
+
+function canDispatchLiveAlert(alertType: string): boolean {
+  const last = liveAlertCooldowns[alertType] ?? 0;
+  return Date.now() - last >= LIVE_ALERT_DEDUP_MS;
+}
+
+function detectLiveThresholdAlerts(
+  prev: SensorTelemetry | null,
+  next: SensorTelemetry,
+  securityArmed: boolean
+): SecurityAlert[] {
+  const alerts: SecurityAlert[] = [];
+  const nowIso = new Date().toISOString();
+
+  const check = (
+    type: string,
+    severity: SecurityAlert['severity'],
+    isBreached: boolean,
+    wasBreached: boolean,
+    message: string
+  ) => {
+    if (!isBreached) {
+      return;
+    }
+    if (!wasBreached && canDispatchLiveAlert(type)) {
+      markAlertDispatched(type);
+      alerts.push({ alertType: type, severity, message, createdAt: nowIso });
+    }
+  };
+
+  check(
+    'GAS_LEAK',
+    'CRITICAL',
+    next.gasPpm > 600,
+    prev ? prev.gasPpm > 600 : false,
+    `Khí Gas / Khói đạt ${next.gasPpm} ppm (> 600 ppm)!`
+  );
+  check(
+    'HIGH_PM25',
+    'HIGH',
+    next.pm25 > 150,
+    prev ? prev.pm25 > 150 : false,
+    `Bụi mịn PM2.5 đạt ${next.pm25} µg/m³ (> 150 µg/m³)!`
+  );
+  check(
+    'HIGH_TEMP',
+    'HIGH',
+    next.temperature > 38,
+    prev ? prev.temperature > 38 : false,
+    `Nhiệt độ phòng đạt ${next.temperature.toFixed(1)} °C (> 38 °C)!`
+  );
+  check(
+    'POWER_LOSS',
+    'CRITICAL',
+    next.upsVoltage < 3.3,
+    prev ? prev.upsVoltage < 3.3 : false,
+    `Nguồn dự phòng UPS sụt còn ${next.upsVoltage.toFixed(2)} V (< 3.30 V)!`
+  );
+  check(
+    'INTRUSION',
+    'CRITICAL',
+    securityArmed && (next.door1Open || next.door2Open),
+    prev ? securityArmed && (prev.door1Open || prev.door2Open) : false,
+    `Phát hiện ${next.door1Open ? 'Cửa chính' : 'Cửa phụ'} mở khi đang bật bảo vệ!`
+  );
+
+  return alerts;
+}
+
 function dispatchLocalNotification(deviceCode: string, alert: SecurityAlert): void {
   void notifyIncomingMqttAlert({
     deviceCode,
@@ -457,7 +532,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         }));
       },
       onTelemetry: (payload) => {
-        const { dataSourceMode } = get();
+        const prevState = get();
         const realTelemetry: SensorTelemetry = {
           ...payload.sensors,
           door1Open: payload.security.door1Open,
@@ -465,8 +540,16 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
           recordedAt: new Date().toISOString(),
         };
 
+        const keepSimulated = prevState.dataSourceMode === 'SIMULATION';
+        const triggeredLiveAlerts = keepSimulated
+          ? []
+          : detectLiveThresholdAlerts(
+              prevState.telemetrySource === 'LIVE_MQTT' ? prevState.telemetry : null,
+              realTelemetry,
+              payload.security.securityArmed
+            );
+
         set((s) => {
-          const keepSimulated = s.dataSourceMode === 'SIMULATION';
           const baseUpdate = {
             lastLiveMqttAt: Date.now(),
             device: {
@@ -494,8 +577,18 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
             relayReason: payload.relayState ? 'Đang bật (ESP32 đồng bộ)' : null,
             telemetry: realTelemetry,
             liveHistory: appendHistoryPoint(s.liveHistory, toHistoryPoint(realTelemetry, 'mqtt')),
+            ...(triggeredLiveAlerts.length > 0
+              ? {
+                  ...appendPersistedAlerts(s.recentAlerts, triggeredLiveAlerts, s.unreadAlertCount),
+                  toastAlert: triggeredLiveAlerts[0],
+                }
+              : {}),
           };
         });
+
+        for (const liveAlert of triggeredLiveAlerts) {
+          dispatchLocalNotification(payload.deviceCode || prevState.device.deviceCode, liveAlert);
+        }
       },
       onRelayState: (relayState) => {
         set((s) => {
@@ -547,6 +640,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         });
       },
       onAlert: (alert) => {
+        markAlertDispatched(alert.alertType);
         const nowIso = new Date().toISOString();
         const entry: SecurityAlert = {
           alertType: alert.alertType,

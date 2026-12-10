@@ -73,9 +73,10 @@ const float UPS_LOW_THRESHOLD_V       = 3.30f; // < 3.3V cảnh báo mất đi�
 const float UPS_RECOVER_THRESHOLD_V   = 3.60f; // >= 3.6V phục hồi bình thường
 const float TEMP_ALERT_THRESHOLD_C    = 38.0f; // > 38.0 C cảnh báo nhiệt độ cao
 const float TEMP_RECOVER_THRESHOLD_C  = 34.0f; // <= 34.0 C phục hồi bình thường
-const unsigned long TELEMETRY_INTERVAL_MS = 5000;
-const unsigned long KEYPAD_LOCKOUT_MS     = 30000;
-const unsigned long UNLOCK_RELAY_MS       = 5000;
+const unsigned long TELEMETRY_INTERVAL_MS     = 2500;
+const unsigned long TELEMETRY_MIN_INTERVAL_MS = 800;
+const unsigned long KEYPAD_LOCKOUT_MS         = 30000;
+const unsigned long UNLOCK_RELAY_MS           = 5000;
 
 // ============================================================================
 // CẤU TRÚC DỮ LIỆU DÙNG CHUNG & ĐỒNG BỘ FREERTOS
@@ -103,6 +104,7 @@ struct SystemState {
   bool  securityStateDirty;
   bool  lightStateDirty;
   bool  shadeStateDirty;
+  bool  telemetryDirty;
   char  pinBuffer[5];
   uint8_t pinLen;
   uint8_t offlineFailCount;
@@ -225,9 +227,10 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
   if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
     if (t.endsWith("/cmd/relay")) {
       bool target = doc["relayState"] | false;
-      bool manualOverride = doc["manualOverride"] | true;
+      bool manualOverride = target ? (doc["manualOverride"] | true) : false;
       g_state.relayAutoOffAt = 0; // Hủy hẹn giờ mở cửa nếu nhận lệnh tay mới
       applyRelayLocked(target, manualOverride);
+      g_state.telemetryDirty = true;
       setOledBannerLocked(target ? "CMD: RELAY ON" : "CMD: RELAY OFF", 2500);
       Serial.printf("[RELAY] Remote -> %s (override=%d)\n", target ? "ON" : "OFF", manualOverride);
     } else if (t.endsWith("/cmd/security")) {
@@ -406,6 +409,16 @@ void TaskSensors(void* pvParameters) {
     int gasVal  = constrain(map(rawGas, 3400, 4095, 150, 1000), 0, 1000);
 
     if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      bool changed =
+        (!isnan(t) && fabsf(t - g_state.temperature) >= 0.4f) ||
+        (!isnan(h) && fabsf(h - g_state.humidity) >= 2.0f) ||
+        abs(soilPct - g_state.soilMoisture) >= 2 ||
+        abs(pm25Val - g_state.pm25) >= 8 ||
+        abs(gasVal - g_state.gasPpm) >= 15 ||
+        fabsf(upsV - g_state.upsVoltage) >= 0.08f ||
+        (duration > 0 && fabsf(dist - g_state.distanceCm) >= 4.0f);
+
+      int prevSoilPct = g_state.soilMoisture;
       if (!isnan(t)) g_state.temperature = t;
       if (!isnan(h)) g_state.humidity = h;
       g_state.soilMoisture = soilPct;
@@ -413,15 +426,22 @@ void TaskSensors(void* pvParameters) {
       g_state.upsVoltage = upsV;
       g_state.gasPpm = gasVal;
       if (duration > 0) g_state.distanceCm = dist;
+      if (changed) g_state.telemetryDirty = true;
 
-      // Tự động tưới với Hysteresis (< 30% bật, >= 45% tắt) khi không ép lệnh tay
-      if (!g_state.manualRelayOverride && g_state.relayAutoOffAt == 0) {
-        if (soilPct < SOIL_DRY_THRESHOLD && !g_state.relayState) {
+      // Tự động tưới với Hysteresis (< 30% bật, >= 45% tự tắt kể cả khi vừa tưới xong)
+      if (g_state.relayAutoOffAt == 0) {
+        if (!g_state.manualRelayOverride && soilPct < SOIL_DRY_THRESHOLD && !g_state.relayState) {
           applyRelayLocked(true, false);
+          g_state.telemetryDirty = true;
           setOledBannerLocked("AUTO PUMP: ON", 2000);
           Serial.printf("[AUTO] Soil=%d%% < 30%% -> Relay ON\n", soilPct);
-        } else if (soilPct >= SOIL_WET_THRESHOLD && g_state.relayState) {
+        } else if (
+          soilPct >= SOIL_WET_THRESHOLD &&
+          g_state.relayState &&
+          (!g_state.manualRelayOverride || prevSoilPct < SOIL_WET_THRESHOLD)
+        ) {
           applyRelayLocked(false, false);
+          g_state.telemetryDirty = true;
           setOledBannerLocked("AUTO PUMP: OFF", 2000);
           Serial.printf("[AUTO] Soil=%d%% >= 45%% -> Relay OFF\n", soilPct);
         }
@@ -706,11 +726,22 @@ void TaskCloudSync(void* pvParameters) {
         Serial.println("[MQTT TX KEYPAD] Verify request sent");
       }
 
-      // 3. Gửi Telemetry định kỳ mỗi 5000ms
-      if (now - lastTelemetry >= TELEMETRY_INTERVAL_MS) {
+      // 3. Gửi Telemetry định kỳ mỗi 2500ms hoặc ngay lập tức (~800ms) khi có thay đổi cảm biến
+      bool shouldPublishTelemetry = (now - lastTelemetry >= TELEMETRY_INTERVAL_MS);
+      if (!shouldPublishTelemetry && now - lastTelemetry >= TELEMETRY_MIN_INTERVAL_MS) {
+        if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+          if (g_state.telemetryDirty) {
+            shouldPublishTelemetry = true;
+          }
+          xSemaphoreGive(xSensorMutex);
+        }
+      }
+
+      if (shouldPublishTelemetry) {
         lastTelemetry = now;
         SystemState snap;
         if (xSemaphoreTake(xSensorMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+          g_state.telemetryDirty = false;
           snap = g_state;
           xSemaphoreGive(xSensorMutex);
         }

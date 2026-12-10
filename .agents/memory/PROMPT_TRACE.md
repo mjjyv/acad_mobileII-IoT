@@ -414,3 +414,23 @@
 4. **Ràng buộc bất biến:** Tuân thủ 100% `.agents/skills/editorial-taste-ui/SKILL.md`, không thay đổi hợp đồng MQTT/REST, responsive tốt trên cả Desktop và Mobile (`390px`).
 5. **Tiêu chí nghiệm thu:** `cd mobile && npm run typecheck` thoát mã `0`; grep `Lab |Phase |Nhóm ` trên `mobile/src/` trả về `CLEAN`; commit & push `origin/main`.
 6. **Quyết định xử lý:** Hoàn tất toàn bộ nâng cấp UI/UX, xác minh typecheck sạch và đẩy lên GitHub.
+
+
+---
+
+## [TRACE-33] 2026-12-10 — Vá Hysteresis Bơm tưới ≥ 45%, Tối ưu độ trễ & Thông báo Wokwi → Web, và Nâng cấp Bố cục Ngôi nhà 2.5D (2 cửa)
+
+1. **Mục tiêu gốc:** (1) Fix độ ẩm đất > 45% nhưng không tự tắt Bơm tưới/Relay; (2) Giảm độ trễ cập nhật từ Wokwi tới giao diện Web và hoàn thiện thông báo trên Web khi thay đổi thông số Wokwi; (3) Làm hình ảnh Ngôi nhà 2.5D lớn hơn, dễ đọc hơn, hiển thị rõ 2 cửa.
+2. **Đặc tả chuẩn hóa:**
+   - **Firmware (`firmware/sketch.ino`):**
+     - Khi `cmd/relay` tắt Relay (`relayState: false`), tự động reset `manualRelayOverride = false` để khôi phục tưới tự động; khi độ ẩm đất vượt mốc `≥ 45%` (hoặc chuyển từ `< 45%` lên `≥ 45%`), tự động tắt Relay ngay.
+     - Giảm chu kỳ `TELEMETRY_INTERVAL_MS` từ `5000ms` xuống `2500ms` và bổ sung cờ `telemetryDirty` với `TELEMETRY_MIN_INTERVAL_MS = 800ms` để mọi thao tác kéo slider trên Wokwi đẩy lên EMQX gần như tức thời (~0.8–1s).
+   - **Server (`server/src/services/rule-engine.service.ts`):** Bổ sung cơ chế Hysteresis phía Server: lưu `pump:auto_on` & `soil:last` trên Redis; khi `soilMoisture >= 45%` và Relay đang bật (không ở chế độ báo động), tự động phát `cmd/relay { relayState: false, manualOverride: false }` và ghi nhật ký.
+   - **Mobile & Web (`useDashboardStore.ts`, `DashboardScreen.tsx`):**
+     - Bổ sung `detectLiveThresholdAlerts()` ngay trong `onTelemetry` (chống trùng 30s với `onAlert`) để bất cứ khi nào thông số Wokwi vượt ngưỡng (`Gas > 600`, `PM2.5 > 150`, `Temp > 38`, `UPS < 3.3`, `Intrusion`), Web và iOS đều hiện Toast, phát âm thanh và bắn Browser/Local Notification ngay lập tức.
+     - Thêm nút 1 chạm `Bật thông báo trình duyệt` ngay đầu trang Giám sát trên Web khi quyền ở trạng thái `default`; tăng tốc fallback polling khi mất WSS từ `5s` xuống `3s`.
+   - **Ngôi nhà 2.5D (`SmartHome25DView.tsx`):** Phóng lớn SVG (`height={336}`, `viewBox="0 0 500 312"`), đặt rõ `fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"` khắc phục lỗi tràn font serif trên Web, vẽ rõ **2 cửa** (`Cửa 1`, `Cửa 2`) kèm 2 pill trạng thái riêng biệt bên trái và sắp xếp toàn bộ nhãn (`Khí hậu`, `Rèm`, `UPS`, `Radar`, `Vườn`, `Relay`, `PM2.5/Gas`) tách bạch không đè lên nhau.
+3. **Phân hệ chịu tác động:** `firmware/sketch.ino`, `server/src/services/rule-engine.service.ts`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `mobile/src/features/dashboard/presentation/screens/DashboardScreen.tsx`, `mobile/src/features/controls/presentation/components/SmartHome25DView.tsx`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Giữ nguyên hợp đồng 13 topic MQTT, `editorial-taste-ui`, không lộ secret.
+5. **Tiêu chí nghiệm thu:** `mobile` `tsc --noEmit` & `server` `tsc --noEmit && npm run build` đạt exit `0`; commit & push lên `origin/main`.
+6. **Quyết định xử lý:** Đã triển khai đầy đủ trên cả 3 phân hệ Firmware/Server/Mobile và đẩy lên GitHub (lưu ý người dùng cần copy `firmware/sketch.ino` mới lên Wokwi để có hiệu lực phần Edge ~0.8s).

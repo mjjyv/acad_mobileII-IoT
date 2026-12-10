@@ -197,6 +197,9 @@ export async function evaluateTelemetryRules(
         relayState: true,
         manualOverride: false,
       });
+      if (rule.metric === 'soil_moisture') {
+        await redisCache.set(`pump:auto_on:${device.id}`, '1', 'EX', 3600);
+      }
       await prisma.accessLog.create({
         data: {
           deviceId: device.id,
@@ -210,6 +213,7 @@ export async function evaluateTelemetryRules(
         relayState: false,
         manualOverride: false,
       });
+      await redisCache.del(`pump:auto_on:${device.id}`);
       await prisma.accessLog.create({
         data: {
           deviceId: device.id,
@@ -220,6 +224,41 @@ export async function evaluateTelemetryRules(
       });
     }
   }
+
+  // Hysteresis tự động tắt Bơm tưới / Relay khi độ ẩm đất >= 45%
+  const hasCustomSoilOffRule = rules.some(
+    (r) => r.metric === 'soil_moisture' && r.actionType === 'RELAY_OFF'
+  );
+  if (!hasCustomSoilOffRule && sensors.soilMoisture >= 45 && device.relayState && !device.securityArmed) {
+    const prevSoilRaw = await redisCache.get(`soil:last:${device.id}`);
+    const prevSoil = prevSoilRaw !== null ? Number(prevSoilRaw) : null;
+    const autoPumpWasOn = Boolean(await redisCache.get(`pump:auto_on:${device.id}`));
+    const crossedWet = prevSoil !== null && prevSoil < 45;
+
+    if (autoPumpWasOn || crossedWet) {
+      publishCommand(device.deviceCode, 'cmd/relay', {
+        relayState: false,
+        manualOverride: false,
+      });
+      await Promise.all([
+        redisCache.del(`pump:auto_on:${device.id}`),
+        prisma.device.update({
+          where: { id: device.id },
+          data: { relayState: false },
+        }),
+        redisCache.del(`device:${device.deviceCode}:latest`),
+        prisma.accessLog.create({
+          data: {
+            deviceId: device.id,
+            eventType: 'RULE_TRIGGERED',
+            isSuccess: true,
+            description: `Độ ẩm đất đạt ${sensors.soilMoisture}% (≥ 45%) → Tự động TẮT Bơm tưới / Relay.`,
+          },
+        }),
+      ]);
+    }
+  }
+  await redisCache.set(`soil:last:${device.id}`, String(sensors.soilMoisture), 'EX', 1800);
 
   // Fallback cảnh báo an toàn mặc định cho Nhiệt độ phòng (> 38 °C) nếu chưa có luật người dùng
   const hasCustomTempRule = rules.some((r) => r.metric === 'temperature');
