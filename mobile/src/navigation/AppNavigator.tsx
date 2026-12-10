@@ -1,6 +1,10 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  DefaultTheme,
+  type LinkingOptions,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -19,6 +23,7 @@ import { DashboardScreen } from '@/features/dashboard/presentation/screens/Dashb
 import { SensorChartScreen } from '@/features/dashboard/presentation/screens/SensorChartScreen';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
 import { AlertDetailScreen } from '@/features/security/presentation/screens/AlertDetailScreen';
+import { ArchitectureScreen } from '@/features/security/presentation/screens/ArchitectureScreen';
 import { SecurityScreen } from '@/features/security/presentation/screens/SecurityScreen';
 import { SettingsScreen } from '@/features/security/presentation/screens/SettingsScreen';
 import {
@@ -29,6 +34,27 @@ import {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['smarthomeiot://'],
+  config: {
+    screens: {
+      Login: 'login',
+      Architecture: 'architecture',
+      AlertDetail: 'alert',
+      MainTabs: {
+        path: '',
+        screens: {
+          Dashboard: '',
+          Controls: 'controls',
+          Charts: 'charts',
+          Security: 'security',
+          Settings: 'settings',
+        },
+      },
+    },
+  },
+};
 
 function HomeTabIcon({ color }: { color: string }) {
   return (
@@ -268,6 +294,7 @@ export function AppNavigator() {
   return (
     <NavigationContainer
       ref={navigationRef}
+      linking={linking}
       theme={{
         ...DefaultTheme,
         colors: {
@@ -305,6 +332,18 @@ export function AppNavigator() {
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         )}
+        <Stack.Screen
+          name="Architecture"
+          component={ArchitectureScreen}
+          options={{
+            title: 'Kiến trúc hệ thống',
+            headerTitleStyle: {
+              fontFamily: typography.serif,
+              fontSize: 18,
+              fontWeight: '700',
+            },
+          }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

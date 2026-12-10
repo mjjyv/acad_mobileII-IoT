@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SlidersIcon } from '@/core/components/AppIcons';
 import { API_PRESETS } from '@/core/config/env';
 import {
   getWebNotificationPermission,
@@ -19,6 +20,7 @@ import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { brokerConfigSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
+import { navigateToArchitecture } from '@/navigation/navigationRef';
 
 type SaveFeedback = { kind: 'success' | 'error'; text: string } | null;
 
@@ -294,6 +296,23 @@ export function SettingsScreen() {
       ) : null}
 
       <TouchableOpacity
+        activeOpacity={0.8}
+        style={styles.archCard}
+        onPress={navigateToArchitecture}
+      >
+        <View style={styles.archLeft}>
+          <View style={styles.archTitleRow}>
+            <SlidersIcon size={15} color={colors.textPrimary} />
+            <Text style={styles.archTitle}>Kiến trúc hệ thống</Text>
+          </View>
+          <Text style={styles.archSub}>
+            Ánh xạ dọc 3 tầng, ngang 6 chức năng & vai trò công nghệ (/architecture)
+          </Text>
+        </View>
+        <Text style={styles.archChevron}>Xem ›</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={styles.testPushBtn}
         onPress={() => void triggerLocalTestAlert(deviceCode)}
       >
@@ -421,6 +440,42 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   primaryBtnText: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  archCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  archLeft: {
+    flex: 1,
+  },
+  archTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  archTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  archSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 3,
+    lineHeight: 17,
+  },
+  archChevron: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
   testPushBtn: {
     backgroundColor: colors.accentBg,
     borderWidth: 1,

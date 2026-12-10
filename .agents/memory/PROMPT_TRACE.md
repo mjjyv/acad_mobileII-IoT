@@ -446,3 +446,18 @@
    - **Khắc phục 3 tầng:** Khi `soilMoisture >= 45%` và **không có báo động xâm nhập cửa** (`!(securityArmed && (door1Open || door2Open))`), **luôn tắt Relay ngay lập tức** ở cả Firmware (`sketch.ino`), Server (`rule-engine.service.ts` + `mqtt.service.ts`) và Mobile/Web (`useDashboardStore.ts` cả Live MQTT lẫn Mô phỏng).
 3. **Phân hệ chịu tác động:** `firmware/sketch.ino`, `server/src/services/mqtt.service.ts`, `server/src/services/rule-engine.service.ts`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `.agents/memory/PROMPT_TRACE.md`.
 4. **Tiêu chí nghiệm thu:** `mobile` `tsc --noEmit` & `server` `tsc --noEmit && npm run build` đạt exit `0`; push `origin/main`.
+
+
+---
+
+## [TRACE-35] 2026-12-10 — Xây dựng Trang `/architecture` (Ánh xạ Dọc, Ngang, Chức năng & Vai trò Công nghệ)
+
+1. **Mục tiêu gốc:** Viết trang `http://localhost:8081/architecture` (truy cập được cả qua URL trực tiếp lẫn trong trang Cài đặt) mô tả tổng quan dự án ánh xạ ngang dọc, ánh xạ tới các chức năng, và tổng quan về các công nghệ với vai trò của từng thành phần, tham khảo `references/diagram/`.
+2. **Đặc tả chuẩn hóa:**
+   - Tạo `mobile/src/features/security/presentation/screens/ArchitectureScreen.tsx` theo `editorial-taste-ui` gồm 3 phần tương tác kèm bộ lọc tab (`Tất cả`, `Chiều dọc`, `Chiều ngang`, `Công nghệ & Vai trò`):
+     1. **Ánh xạ chiều dọc:** Sơ đồ SVG 3 tầng (`ESP32 Wokwi` ↔ `EMQX + Render + Supabase + Upstash` ↔ `React Native App`) + 4 luồng dữ liệu xuyên tầng (Telemetry, Điều khiển 2 chiều, Keypad 3x4, Push 3 trạng thái).
+     2. **Ánh xạ chiều ngang:** Ma trận tương tác 6 nhóm chức năng (`Chiếu sáng`, `An ninh`, `Khí hậu`, `Rèm & Cổng`, `An toàn`, `Ngữ cảnh & 2.5D`) từ Biên → Cloud → App kèm nút điều hướng trực tiếp tới tab chức năng tương ứng + 2 lớp kỹ thuật xuyên suốt (Bảo mật đa lớp, Chịu lỗi & Phục hồi).
+     3. **Công nghệ & Vai trò:** Bảng giải thích rõ vai trò, giao thức và ảnh hưởng của 7 thành phần cốt lõi (ESP32 FreeRTOS, EMQX Cloud v5, Render Node.js/TS, Supabase PostgreSQL 16, Upstash Redis + BullMQ, Expo Push / FCM, React Native + Expo 54).
+   - Cấu hình `linking` trong `AppNavigator.tsx` (`Architecture: 'architecture'`) & bổ sung thẻ truy cập nhanh ngay trong `SettingsScreen.tsx`.
+3. **Phân hệ chịu tác động:** `mobile/src/features/security/presentation/screens/ArchitectureScreen.tsx`, `mobile/src/features/security/presentation/screens/SettingsScreen.tsx`, `mobile/src/navigation/AppNavigator.tsx`, `mobile/src/navigation/navigationRef.ts`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Tiêu chí nghiệm thu:** `cd mobile && npm run typecheck` đạt exit `0`; commit & push `origin/main`.

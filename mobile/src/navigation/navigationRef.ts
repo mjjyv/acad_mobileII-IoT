@@ -21,9 +21,22 @@ export type RootStackParamList = {
   Login: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   AlertDetail: AlertDetailParams;
+  Architecture: undefined;
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+export function navigateToDashboard() {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('MainTabs', { screen: 'Dashboard' });
+  }
+}
+
+export function navigateToArchitecture() {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Architecture');
+  }
+}
 
 export function navigateToCharts(metric?: ChartMetricKey) {
   if (navigationRef.isReady()) {
