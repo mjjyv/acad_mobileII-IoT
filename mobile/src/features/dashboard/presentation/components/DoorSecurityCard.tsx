@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { DoorIcon } from '@/core/components/AppIcons';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 
 interface DoorSecurityCardProps {
@@ -50,34 +51,31 @@ export function DoorSecurityCard({
     isOpen: boolean;
     isAlert: boolean;
   }[] = [
-    { door: 1, title: 'Cửa chính (Hall 1 · GPIO 25)', isOpen: door1Open, isAlert: door1Alert },
-    { door: 2, title: 'Cửa sổ (Hall 2 · GPIO 27)', isOpen: door2Open, isAlert: door2Alert },
+    { door: 1, title: 'Cửa chính', isOpen: door1Open, isAlert: door1Alert },
+    { door: 2, title: 'Cửa sổ', isOpen: door2Open, isAlert: door2Alert },
   ];
 
   return (
     <View style={styles.card}>
-      <Text style={styles.heading}>Kiểm soát Cửa & An ninh (Nhóm 2)</Text>
+      <View style={styles.headingRow}>
+        <DoorIcon size={16} color={colors.textPrimary} />
+        <Text style={styles.heading}>Cửa & An ninh</Text>
+      </View>
 
       {controlsDisabled ? (
         <View style={styles.offlineBanner}>
           <Text style={styles.offlineText}>
-            ESP32 đang Offline (LWT) — công tắc điều khiển phần cứng tạm khóa cho tới khi Wokwi kết
-            nối lại.
+            Thiết bị đang Offline — tạm khóa điều khiển phần cứng.
           </Text>
         </View>
       ) : null}
 
       {intrusionActive ? (
         <View style={styles.intrusionBanner}>
-          <Text style={styles.intrusionTitle}>
-            BÁO ĐỘNG XÂM NHẬP — Phát hiện mở cửa khi đang bảo vệ
-          </Text>
-          <Text style={styles.intrusionSub}>
-            Còi/Đèn tải GPIO 23 đã được kích hoạt để cảnh báo sự cố.
-          </Text>
+          <Text style={styles.intrusionTitle}>Báo động xâm nhập — Cửa mở khi đang bảo vệ</Text>
           {onSilenceIntrusion ? (
             <TouchableOpacity style={styles.silenceBtn} onPress={onSilenceIntrusion}>
-              <Text style={styles.silenceBtnText}>Tắt báo động & Disarm</Text>
+              <Text style={styles.silenceBtnText}>Tắt báo động</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -88,9 +86,7 @@ export function DoorSecurityCard({
           <View style={styles.infoCol}>
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.desc}>
-              {isSimulated
-                ? 'Đang giả lập trạng thái công tắc từ — bấm để thử báo động'
-                : 'Cảm biến từ trên Wokwi · gạt công tắc để thử'}
+              {isSimulated ? 'Chạm nút bên phải để thử mở/đóng' : 'Cảm biến từ thời gian thực'}
             </Text>
           </View>
           <View style={styles.doorRightCol}>
@@ -101,7 +97,7 @@ export function DoorSecurityCard({
                 item.isOpen && !item.isAlert && { color: colors.warning },
               ]}
             >
-              {item.isOpen ? (item.isAlert ? 'Mở (Báo động)' : 'Đang mở') : 'Đang đóng'}
+              {item.isOpen ? (item.isAlert ? 'Báo động' : 'Mở') : 'Đóng'}
             </Text>
             {isSimulated && onToggleSimulatedDoor ? (
               <TouchableOpacity
@@ -111,7 +107,7 @@ export function DoorSecurityCard({
                 <Text
                   style={[styles.simDoorBtnText, item.isOpen && styles.simDoorBtnTextActive]}
                 >
-                  {item.isOpen ? 'Đóng [Mô phỏng]' : 'Mở [Mô phỏng]'}
+                  {item.isOpen ? 'Đóng thử' : 'Mở thử'}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -121,7 +117,7 @@ export function DoorSecurityCard({
 
       <View style={styles.row}>
         <View style={styles.infoCol}>
-          <Text style={styles.title}>Chế độ An ninh (Armed)</Text>
+          <Text style={styles.title}>Bảo vệ an ninh</Text>
           <Text
             style={[
               styles.desc,
@@ -129,10 +125,10 @@ export function DoorSecurityCard({
             ]}
           >
             {armedPending
-              ? 'Đang đồng bộ state/security...'
+              ? 'Đang đồng bộ...'
               : securityArmed
-                ? 'Đang bảo vệ — mở cửa sẽ báo động'
-                : 'Đã tắt bảo vệ (Chủ nhà ở nhà)'}
+                ? 'Đang bật — cảnh báo khi mở cửa'
+                : 'Đang tắt'}
           </Text>
         </View>
         <View style={styles.switchWrap}>
@@ -149,13 +145,13 @@ export function DoorSecurityCard({
 
       <View style={[styles.row, styles.rowLast]}>
         <View style={styles.infoCol}>
-          <Text style={styles.title}>Relay đa năng (GPIO 23 · Chốt cửa / Bơm / Còi)</Text>
+          <Text style={styles.title}>Relay tải</Text>
           <Text style={styles.desc}>
             {relayPending
-              ? 'Đang chờ ESP32 xác nhận state/relay...'
+              ? 'Đang đồng bộ...'
               : relayState
-                ? relayReason || 'Đang bật (Điều khiển / Tự động)'
-                : 'Đang tắt · Tự kích khi tưới đất khô, mở chốt 5s hoặc báo động'}
+                ? relayReason || 'Đang bật'
+                : 'Đang tắt · Bơm / Chốt cửa / Còi'}
           </Text>
         </View>
         <View style={styles.switchWrap}>
@@ -183,11 +179,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: 4,
   },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
   heading: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 8,
   },
   offlineBanner: {
     backgroundColor: colors.warningBg,

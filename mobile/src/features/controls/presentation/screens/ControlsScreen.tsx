@@ -105,22 +105,16 @@ export function ControlsScreen() {
       }
     >
       <View style={styles.editorialHeader}>
+        <Text style={styles.pageTitle}>Điều khiển</Text>
         <Text style={styles.metaLine}>
-          Điều khiển Đèn, Rèm & Ngữ cảnh · {device.deviceCode} ·{' '}
-          {isSimulated ? 'Đang chạy Mô phỏng' : device.isOnline ? 'Online (LWT)' : 'Offline (LWT)'}
-        </Text>
-        <Text style={styles.pageTitle}>Ngôi nhà 2.5D & Điều khiển Thông minh</Text>
-        <Text style={styles.pageLead}>
-          Điều chỉnh ánh sáng NeoPixel, góc mở Rèm/Cổng Servo và kích hoạt kịch bản toàn nhà theo
-          thời gian thực.
+          {isSimulated ? 'Mô phỏng' : device.isOnline ? 'Trực tuyến' : 'Ngoại tuyến'}
         </Text>
       </View>
 
       {controlsDisabled ? (
         <View style={styles.offlineBanner}>
           <Text style={styles.offlineText}>
-            ESP32 đang Offline (LWT) — công tắc phần cứng tạm khóa (bạn có thể chuyển sang chế độ
-            Mô phỏng ở tab Giám sát để thao tác thử).
+            Thiết bị đang ngoại tuyến — chuyển nguồn sang Mô phỏng trên thanh điều hướng để thao tác thử.
           </Text>
         </View>
       ) : null}
@@ -165,24 +159,22 @@ const styles = StyleSheet.create({
     flex: 4,
     minWidth: 0,
   },
-  editorialHeader: { marginBottom: spacing.lg },
+  editorialHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: spacing.md,
+  },
   metaLine: {
     fontSize: 13,
     color: colors.textSecondary,
-    marginBottom: 6,
   },
   pageTitle: {
     fontFamily: typography.serif,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '700',
     color: colors.textPrimary,
     letterSpacing: -0.4,
-  },
-  pageLead: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 6,
-    lineHeight: 21,
   },
   offlineBanner: {
     backgroundColor: colors.warningBg,

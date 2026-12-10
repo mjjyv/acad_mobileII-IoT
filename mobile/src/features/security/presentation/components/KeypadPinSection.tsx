@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { extractApiErrorMessage } from '@/core/network/apiClient';
+import { KeyIcon } from '@/core/components/AppIcons';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import { pinSchema } from '@/core/utils/validators';
 import { useAuthStore } from '@/features/auth/useAuthStore';
@@ -57,10 +58,12 @@ export function KeypadPinSection() {
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.sectionTitle}>Mã PIN Khóa cửa Keypad 3x4</Text>
+      <View style={styles.titleRow}>
+        <KeyIcon size={15} color={colors.textPrimary} />
+        <Text style={styles.sectionTitle}>Mã PIN cửa</Text>
+      </View>
       <Text style={styles.sectionSub}>
-        Đồng bộ trực tiếp với bảng thiết bị PostgreSQL; trên Wokwi nhập 4 chữ số kèm dấu `#` (sai 3
-        lần tự khóa 30 giây).
+        Nhập 4 chữ số kèm phím `#` trên bàn phím cửa (sai 3 lần khóa 30 giây).
       </Text>
 
       {feedback ? (
@@ -116,6 +119,11 @@ export function KeypadPinSection() {
 const styles = StyleSheet.create({
   wrapper: {
     marginBottom: spacing.xl,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   sectionTitle: {
     fontSize: 17,

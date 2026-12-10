@@ -76,11 +76,10 @@ export function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>SmartHome IoT · Lab 3</Text>
-          <Text style={styles.title}>Trung tâm Điều khiển Ngôi nhà</Text>
+          <Text style={styles.eyebrow}>SmartHome IoT</Text>
+          <Text style={styles.title}>Đăng nhập</Text>
           <Text style={styles.subtitle}>
-            Giám sát môi trường, an ninh thời gian thực qua EMQX Cloud WSS và đồng bộ với mô phỏng
-            ESP32 Wokwi.
+            Giám sát môi trường, điều khiển thiết bị và bảo vệ ngôi nhà theo thời gian thực.
           </Text>
         </View>
 

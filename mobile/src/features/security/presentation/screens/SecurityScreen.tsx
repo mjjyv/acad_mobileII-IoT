@@ -93,10 +93,9 @@ export function SecurityScreen() {
 
   const phase3NoteBlock = (
     <TouchableOpacity style={styles.quoteBlock} onPress={navigateToControls}>
-      <Text style={styles.quoteTitle}>Điều khiển Đèn, Rèm, Kịch bản & Ngôi nhà 2.5D ›</Text>
+      <Text style={styles.quoteTitle}>Điều khiển Đèn, Rèm & Ngữ cảnh ›</Text>
       <Text style={styles.quoteItem}>
-        Chuyển sang tab Điều khiển để chỉnh độ sáng & nhiệt độ màu NeoPixel, kéo Rèm Servo 0–100%
-        và kích hoạt kịch bản Về nhà / Ra ngoài / Ban đêm.
+        Chỉnh độ sáng đèn, kéo rèm tự động và kích hoạt ngữ cảnh Về nhà / Ra ngoài / Ban đêm.
       </Text>
     </TouchableOpacity>
   );
@@ -114,14 +113,8 @@ export function SecurityScreen() {
       }
     >
       <View style={styles.editorialHeader}>
-        <Text style={styles.metaLine}>
-          An ninh, Keypad 3x4 & Tự động hóa · {deviceCode}
-        </Text>
-        <Text style={styles.pageTitle}>An ninh, Keypad & Luật tự động</Text>
-        <Text style={styles.pageLead}>
-          Kiểm soát trạng thái 2 cửa từ, đổi mã PIN Keypad 3x4, tra cứu nhật ký ra vào và quản trị
-          luật tự động hóa theo ngưỡng an toàn.
-        </Text>
+        <Text style={styles.pageTitle}>An ninh</Text>
+        <Text style={styles.metaLine}>Cửa, mã PIN, nhật ký & luật tự động</Text>
       </View>
 
       {isWideSplit ? (

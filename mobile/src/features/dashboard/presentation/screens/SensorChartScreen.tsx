@@ -219,14 +219,9 @@ export function SensorChartScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
       <View style={styles.editorialHeader}>
+        <Text style={styles.pageTitle}>Biểu đồ</Text>
         <Text style={styles.metaLine}>
-          Phân tích lịch sử · {deviceCode} · {activeItems.length} điểm dữ liệu (
-          {sourceTab === 'LIVE_STREAM' ? 'Luồng trực tiếp' : 'PostgreSQL'})
-        </Text>
-        <Text style={styles.pageTitle}>Biểu đồ Biến thiên Cảm biến</Text>
-        <Text style={styles.pageLead}>
-          Theo dõi đầy đủ 7 chỉ số môi trường, an toàn và vật cản từ luồng Random Walk / Live MQTT
-          hoặc lịch sử lưu trữ PostgreSQL.
+          {activeItems.length} mẫu · {sourceTab === 'LIVE_STREAM' ? 'Trực tiếp' : 'Lịch sử DB'}
         </Text>
       </View>
 

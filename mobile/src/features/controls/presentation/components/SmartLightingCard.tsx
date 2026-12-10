@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { BulbIcon } from '@/core/components/AppIcons';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import type { LightMode } from '@/features/dashboard/domain/entities';
 
@@ -46,13 +47,16 @@ export function SmartLightingCard({
     <View style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.titleCol}>
-          <Text style={styles.heading}>Đèn thông minh NeoPixel (Nhóm 1 · GPIO 2)</Text>
+          <View style={styles.headingRow}>
+            <BulbIcon size={16} color={lightOn ? activeSwatch : colors.textPrimary} />
+            <Text style={styles.heading}>Đèn chiếu sáng</Text>
+          </View>
           <Text style={styles.sub}>
             {pending
-              ? 'Đang đồng bộ state/light...'
+              ? 'Đang đồng bộ...'
               : lightOn
-                ? `Đang bật · Độ sáng ${brightness}%`
-                : 'Đang tắt · Bật công tắc để chỉnh độ sáng & màu'}
+                ? `Đang bật · ${brightness}%`
+                : 'Đang tắt'}
           </Text>
         </View>
 
@@ -75,8 +79,8 @@ export function SmartLightingCard({
 
       <View style={styles.section}>
         <View style={styles.labelRow}>
-          <Text style={styles.label}>Cường độ sáng (Dimming)</Text>
-          <Text style={styles.valueText}>{lightOn ? `${brightness}%` : '0% (Tắt)'}</Text>
+          <Text style={styles.label}>Độ sáng</Text>
+          <Text style={styles.valueText}>{lightOn ? `${brightness}%` : '0%'}</Text>
         </View>
 
         <View style={styles.progressTrack}>
@@ -189,6 +193,11 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   titleCol: { flex: 1 },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
   heading: {
     fontSize: 15,
     fontWeight: '700',

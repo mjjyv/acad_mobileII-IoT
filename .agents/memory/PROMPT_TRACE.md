@@ -398,3 +398,19 @@
 4. **Ràng buộc bất biến:** Không thay đổi hợp đồng 13 nhánh topic MQTT hay schema Prisma; không lộ secret; giữ nguyên `editorial-taste-ui` và Clean Architecture.
 5. **Tiêu chí nghiệm thu:** `mobile` (`tsc --noEmit`), `server` (`tsc --noEmit` & `npm run build`) đều thoát mã `0`; secret scan sạch; commit & push lên `origin/main`.
 6. **Quyết định xử lý:** Đã vá toàn bộ lỗi JWT + 4 điểm E2E trên Server, xác minh build xanh và giải đáp đầy đủ về UptimeRobot/Cron và nhu cầu build `.apk` (Android vs iOS) cho Push nền.
+
+
+---
+
+## [TRACE-32] 2026-12-10 — Tinh gọn UI/UX Toàn ứng dụng, Bổ sung Bộ Icon SVG, Nâng cấp Ngôi nhà 2.5D & Đưa Trạng thái/Nguồn lên Navbar
+
+1. **Mục tiêu gốc:** Cập nhật toàn bộ UI/UX trực quan hơn với icon/hình ảnh hợp lý; nội dung chữ tối giản, bỏ câu dài và bỏ mô tả trạng thái lab; nâng cấp mô hình Ngôi nhà 2.5D mô tả trực quan các thông số & tổng thể; ở trang Giám sát đưa trạng thái `EMQX Broker WSS`, `ESP32_SH_01` lên Navbar và chuyển ô `Nguồn` lên Navbar dạng dropdown.
+2. **Đặc tả chuẩn hóa:**
+   - **Bộ Icon SVG (`mobile/src/core/components/AppIcons.tsx`):** Bổ sung 19 icon nét mảnh `react-native-svg` (`Thermometer`, `Droplet`, `Sprout`, `Flame`, `Wind`, `Battery`, `Radar`, `Bulb`, `Blinds`, `Power`, `Door`, `Shield`, `Key`, `Home/Away/Night`, `Wifi`, `Cpu`, `ChevronDown`, `Zap`, `Sliders`) theo đúng ngôn ngữ `editorial-taste-ui`.
+   - **Navbar Trạng thái & Dropdown Nguồn (`mobile/src/core/components/NavbarStatusControls.tsx` + `AppNavigator.tsx`):** Đưa 3 pill gọn (`WSS`, `ESP32_SH_01`, `Nguồn: Tự động/Mô phỏng/ESP32 ▾`) lên `headerRight` cạnh nút `Sự kiện`, kèm modal chi tiết kết nối (`Kết nối lại` / `Cài đặt`) và dropdown chọn nguồn + bật/tắt/gây đột biến; gỡ bỏ 2 hộp lớn `ConnectionBanner`, `SimulationControlBar` và khung `Trạng thái hoàn thiện Lab 3` khỏi thân trang `DashboardScreen`.
+   - **Nâng cấp Ngôi nhà 2.5D (`SmartHome25DView.tsx`):** Tiêu đề gọn `Tổng quan ngôi nhà`, bổ sung trực quan đồng bộ toàn bộ hệ thống trên hình SVG (khiên an ninh mái nhà, nhiệt độ/độ ẩm trong phòng + tint nóng `> 38°C`, đám khói/bụi khi `Gas > 600` hoặc `PM2.5 > 150`, sóng radar HC-SR04 trước cửa, vườn cây + giọt nước tưới khi Relay ON, hộp nguồn UPS bên hông nhà, rèm Servo & tia nắng, đèn NeoPixel) và dải 6 chỉ số nhanh kèm icon.
+   - **Tối giản câu chữ toàn app:** Xóa sạch nhãn `Lab`, `Phase`, `Nhóm 1..6` và rút gọn tiêu đề dài trên `DashboardScreen`, `ControlsScreen`, `SensorChartScreen`, `SecurityScreen`, `LoginScreen`, `DoorSecurityCard`, `SmartLightingCard`, `SmartShadeCard`, `SmartScenesBar`, `KeypadPinSection`.
+3. **Phân hệ chịu tác động:** `mobile/src/core/components/`, `mobile/src/navigation/AppNavigator.tsx`, `mobile/src/features/{auth,dashboard,controls,security}/`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Ràng buộc bất biến:** Tuân thủ 100% `.agents/skills/editorial-taste-ui/SKILL.md`, không thay đổi hợp đồng MQTT/REST, responsive tốt trên cả Desktop và Mobile (`390px`).
+5. **Tiêu chí nghiệm thu:** `cd mobile && npm run typecheck` thoát mã `0`; grep `Lab |Phase |Nhóm ` trên `mobile/src/` trả về `CLEAN`; commit & push `origin/main`.
+6. **Quyết định xử lý:** Hoàn tất toàn bộ nâng cấp UI/UX, xác minh typecheck sạch và đẩy lên GitHub.

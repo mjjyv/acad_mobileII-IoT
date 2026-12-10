@@ -7,6 +7,7 @@ import { SensorHoverPreview } from './SensorHoverPreview';
 interface SensorCardProps {
   label: string;
   hardwareTag: string;
+  icon?: React.ReactNode;
   valueText: string;
   unit: string;
   decimals: number;
@@ -22,6 +23,7 @@ interface SensorCardProps {
 export function SensorCard({
   label,
   hardwareTag,
+  icon,
   valueText,
   unit,
   decimals,
@@ -78,7 +80,10 @@ export function SensorCard({
         ]}
       >
         <View style={styles.topRow}>
-          <Text style={styles.label}>{label}</Text>
+          <View style={styles.labelWrap}>
+            {icon ? <View style={styles.iconBox}>{icon}</View> : null}
+            <Text style={styles.label}>{label}</Text>
+          </View>
           <Text style={styles.tag}>{hardwareTag}</Text>
         </View>
 
@@ -151,6 +156,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginBottom: 8,
+  },
+  labelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  iconBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     fontSize: 13,

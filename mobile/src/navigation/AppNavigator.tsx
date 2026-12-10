@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GlobalAlertToast } from '@/core/components/GlobalAlertToast';
+import { NavbarStatusControls } from '@/core/components/NavbarStatusControls';
 import { RecentEventsHeaderButton } from '@/core/components/RecentEventsHeaderButton';
 import {
   registerDevicePushToken,
@@ -165,9 +166,14 @@ function MainTabs() {
             fontSize: 20,
             fontWeight: '700',
           },
-          headerRight: () => <RecentEventsHeaderButton />,
+          headerRight: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <NavbarStatusControls />
+              <RecentEventsHeaderButton />
+            </View>
+          ),
           headerRightContainerStyle: {
-            paddingRight: 16,
+            paddingRight: 12,
           },
           tabBarStyle: {
             backgroundColor: colors.surface,

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AwaySceneIcon, HomeSceneIcon, NightSceneIcon } from '@/core/components/AppIcons';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 import type { SceneId } from '@/features/dashboard/domain/entities';
 
@@ -24,23 +25,29 @@ const SCENE_ITEMS: {
 }[] = [
   {
     id: 'HOME',
-    title: 'Về nhà (HOME)',
-    summary: 'Tắt Armed · Bật Relay · Đèn 100% Vàng ấm · Mở rèm 100%',
+    title: 'Về nhà',
+    summary: 'Tắt an ninh · Bật đèn ấm · Mở rèm',
     accent: colors.success,
   },
   {
     id: 'AWAY',
-    title: 'Ra ngoài (AWAY)',
-    summary: 'Bật Armed · Tắt Relay · Tắt đèn NeoPixel · Đóng rèm 0%',
+    title: 'Ra ngoài',
+    summary: 'Bật an ninh · Tắt đèn & tải · Đóng rèm',
     accent: colors.danger,
   },
   {
     id: 'NIGHT',
-    title: 'Ban đêm (NIGHT)',
-    summary: 'Bật Armed · Tắt Relay · Đèn ngủ 25% Vàng ấm · Đóng rèm 0%',
+    title: 'Ban đêm',
+    summary: 'Bật an ninh · Đèn ngủ 25% · Đóng rèm',
     accent: colors.accent,
   },
 ];
+
+function renderSceneIcon(id: SceneId, color: string) {
+  if (id === 'HOME') return <HomeSceneIcon size={15} color={color} />;
+  if (id === 'AWAY') return <AwaySceneIcon size={15} color={color} />;
+  return <NightSceneIcon size={15} color={color} />;
+}
 
 export function SmartScenesBar({
   activeSceneId,
@@ -59,10 +66,7 @@ export function SmartScenesBar({
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Kịch bản Ngữ cảnh 1 chạm (Nhóm 6)</Text>
-        <Text style={styles.sub}>
-          Điều phối đồng bộ Relay, Chế độ An ninh, Đèn NeoPixel và Rèm Servo chỉ với 1 chạm.
-        </Text>
+        <Text style={styles.heading}>Ngữ cảnh</Text>
       </View>
 
       {feedback ? (
@@ -89,7 +93,7 @@ export function SmartScenesBar({
             >
               <View style={styles.sceneInfo}>
                 <View style={styles.titleRow}>
-                  <View style={[styles.dot, { backgroundColor: item.accent }]} />
+                  {renderSceneIcon(item.id, item.accent)}
                   <Text style={styles.sceneTitle}>{item.title}</Text>
                 </View>
                 <Text style={styles.sceneSummary}>{item.summary}</Text>

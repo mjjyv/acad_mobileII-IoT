@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { BlindsIcon } from '@/core/components/AppIcons';
 import { colors, radius, spacing } from '@/core/theme/tokens';
 
 interface SmartShadeCardProps {
@@ -35,11 +36,12 @@ export function SmartShadeCard({
     <View style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.titleCol}>
-          <Text style={styles.heading}>Rèm & Cổng Servo (Nhóm 4 · GPIO 15)</Text>
+          <View style={styles.headingRow}>
+            <BlindsIcon size={16} color={colors.textPrimary} />
+            <Text style={styles.heading}>Rèm tự động</Text>
+          </View>
           <Text style={styles.sub}>
-            {pending
-              ? 'Đang đồng bộ state/shade...'
-              : `Độ mở ${shadePercent}% · Góc Servo ${servoAngle}° / 180°`}
+            {pending ? 'Đang đồng bộ...' : `Đang mở ${shadePercent}% (${servoAngle}°)`}
           </Text>
         </View>
         {pending ? <ActivityIndicator size="small" color={colors.textPrimary} /> : null}
@@ -117,6 +119,11 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   titleCol: { flex: 1 },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
   heading: {
     fontSize: 15,
     fontWeight: '700',

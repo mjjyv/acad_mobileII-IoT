@@ -8,13 +8,25 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import {
+  BatteryIcon,
+  DropletIcon,
+  FlameIcon,
+  PowerIcon,
+  RadarIcon,
+  ShieldIcon,
+  SlidersIcon,
+  SproutIcon,
+  ThermometerIcon,
+  WindIcon,
+  ZapIcon,
+} from '@/core/components/AppIcons';
 import { colors, radius, spacing, typography } from '@/core/theme/tokens';
 import { useAuthStore } from '@/features/auth/useAuthStore';
 import {
   navigateToAlertDetail,
   navigateToCharts,
   navigateToSecurity,
-  navigateToSettings,
 } from '@/navigation/navigationRef';
 import {
   assessDistance,
@@ -28,27 +40,23 @@ import {
   resolveMetricRuleThresholds,
 } from '../../domain/entities';
 import { formatRuleSummary } from '../../domain/ruleMeta';
-import { ConnectionBanner } from '../components/ConnectionBanner';
 import { DoorSecurityCard } from '../components/DoorSecurityCard';
 import { SafetyAlertBanner } from '../components/SafetyAlertBanner';
 import { SensorCard } from '../components/SensorCard';
-import { SimulationControlBar } from '../components/SimulationControlBar';
 import { useDashboardStore } from '../viewmodels/useDashboardStore';
 
 export function DashboardScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const isWideSplit = windowWidth >= 900;
 
-  const { mqttWsUrl, mqttUser, mqttPass, deviceCode } = useAuthStore();
+  const { deviceCode } = useAuthStore();
   const {
     mqttStatus,
     mqttError,
     device,
     telemetry,
     liveHistory,
-    dataSourceMode,
     telemetrySource,
-    autoSpikesEnabled,
     activeSpike,
     recentAlerts,
     rules,
@@ -58,12 +66,8 @@ export function DashboardScreen() {
     lastLiveMqttAt,
     isFetchingLatest,
     apiError,
-    initRealtime,
     refreshLatest,
     fetchRules,
-    setDataSourceMode,
-    setAutoSpikesEnabled,
-    triggerManualSpike,
     toggleRelay,
     toggleSecurityArmed,
     toggleSimulatedDoor,
@@ -71,15 +75,6 @@ export function DashboardScreen() {
   } = useDashboardStore();
 
   const [hoveredZone, setHoveredZone] = useState<'climate' | 'safety' | null>(null);
-
-  const handleReconnect = () => {
-    void initRealtime({
-      wsUrl: mqttWsUrl,
-      username: mqttUser,
-      password: mqttPass,
-      deviceCode,
-    });
-  };
 
   useEffect(() => {
     const intervalMs = mqttStatus === 'CONNECTED' ? 15000 : 5000;
@@ -121,41 +116,27 @@ export function DashboardScreen() {
       }
     >
       <View style={styles.editorialHeader}>
+        <Text style={styles.pageTitle}>Giám sát</Text>
         <Text style={styles.metaLine}>
-          SmartHome IoT · {device.deviceCode} ·{' '}
           {telemetry?.recordedAt
             ? `Cập nhật ${new Date(telemetry.recordedAt).toLocaleTimeString()}`
-            : 'Đang chờ bản tin'}
-        </Text>
-        <Text style={styles.pageTitle}>Giám sát Khí hậu & An toàn Môi trường</Text>
-        <Text style={styles.pageLead}>
-          Rê chuột lên từng thẻ cảm biến để xem trước sơ đồ biến thiên theo thời gian thực, hoặc chạm
-          vào thẻ để mở biểu đồ chi tiết 30 mẫu.
+            : 'Đang chờ dữ liệu'}
+          {telemetrySource === 'SIMULATED' ? ' · Mô phỏng' : ''}
         </Text>
       </View>
 
-      <ConnectionBanner
-        mqttStatus={mqttStatus}
-        mqttError={mqttError}
-        deviceCode={device.deviceCode}
-        deviceOnline={device.isOnline}
-        onReconnect={handleReconnect}
-        onOpenSettings={navigateToSettings}
-      />
+      {activeSpike ? (
+        <View style={styles.spikeStrip}>
+          <ZapIcon size={14} color={colors.danger} />
+          <Text style={styles.spikeStripText}>
+            Đang giả lập: {activeSpike.label} ({activeSpike.ticksRemaining} nhịp)
+          </Text>
+        </View>
+      ) : null}
 
-      <SimulationControlBar
-        dataSourceMode={dataSourceMode}
-        telemetrySource={telemetrySource}
-        autoSpikesEnabled={autoSpikesEnabled}
-        activeSpike={activeSpike}
-        onChangeMode={setDataSourceMode}
-        onToggleAutoSpikes={() => setAutoSpikesEnabled(!autoSpikesEnabled)}
-        onTriggerSpike={() => triggerManualSpike()}
-      />
-
-      {apiError ? (
+      {mqttError || apiError ? (
         <View style={styles.apiErrorBox}>
-          <Text style={styles.apiErrorText}>{apiError}</Text>
+          <Text style={styles.apiErrorText}>{mqttError || apiError}</Text>
         </View>
       ) : null}
 
@@ -190,15 +171,14 @@ export function DashboardScreen() {
 
       {!telemetry ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Chưa nhận được gói cảm biến từ ESP32</Text>
+          <Text style={styles.emptyTitle}>Chưa có dữ liệu cảm biến</Text>
           <Text style={styles.emptyText}>
-            Bạn có thể bật chế độ Mô phỏng phía trên hoặc chạy mô phỏng Wokwi để xem dữ liệu
-            real-time.
+            Chọn nguồn Mô phỏng trên thanh điều hướng hoặc khởi chạy ESP32 để xem trực tiếp.
           </Text>
         </View>
       ) : (
         <View style={isWideSplit ? styles.splitRow : styles.splitCol}>
-          {/* Cột Trái 60% (6/10): Nhóm 3 — Khí hậu & Tưới tiêu tự động */}
+          {/* Cột Trái 60%: Khí hậu & Tưới tiêu */}
           <View
             style={[
               styles.colClimate,
@@ -208,12 +188,9 @@ export function DashboardScreen() {
           >
             <View style={styles.climateZone}>
               <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleWrap}>
-                  <Text style={styles.sectionTitle}>Khí hậu & Tưới tiêu tự động (Nhóm 3)</Text>
-                  <Text style={styles.sectionSub}>
-                    Không gian xanh dịu theo dõi nhiệt độ, độ ẩm không khí và độ ẩm đất. Rê chuột
-                    để xem trước biểu đồ xu hướng.
-                  </Text>
+                <View style={styles.sectionTitleRow}>
+                  <SproutIcon size={17} color={colors.success} />
+                  <Text style={styles.sectionTitle}>Khí hậu & Tưới tiêu</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.sectionLinkBtn}
@@ -227,6 +204,7 @@ export function DashboardScreen() {
                 <SensorCard
                   label="Nhiệt độ"
                   hardwareTag="DHT22"
+                  icon={<ThermometerIcon size={14} color={colors.textPrimary} />}
                   valueText={telemetry.temperature.toFixed(1)}
                   unit="°C"
                   decimals={1}
@@ -241,6 +219,7 @@ export function DashboardScreen() {
                 <SensorCard
                   label="Độ ẩm"
                   hardwareTag="DHT22"
+                  icon={<DropletIcon size={14} color={colors.textPrimary} />}
                   valueText={telemetry.humidity.toFixed(0)}
                   unit="%"
                   decimals={0}
@@ -254,6 +233,7 @@ export function DashboardScreen() {
                 <SensorCard
                   label="Độ ẩm đất"
                   hardwareTag="GPIO 34"
+                  icon={<SproutIcon size={14} color={colors.textPrimary} />}
                   valueText={String(telemetry.soilMoisture)}
                   unit="%"
                   decimals={0}
@@ -272,9 +252,15 @@ export function DashboardScreen() {
 
               <View style={styles.inlineStatusCard}>
                 <View style={styles.inlineStatusLeft}>
-                  <Text style={styles.inlineStatusLabel}>Relay tải / Bơm tưới (GPIO 23)</Text>
+                  <View style={styles.inlineTitleRow}>
+                    <PowerIcon
+                      size={14}
+                      color={device.relayState ? colors.success : colors.textSecondary}
+                    />
+                    <Text style={styles.inlineStatusLabel}>Bơm tưới / Relay</Text>
+                  </View>
                   <Text style={styles.inlineStatusHint}>
-                    Tự động bật khi độ ẩm đất {'< 30%'} và tắt khi đạt {'≥ 45%'}
+                    Tự bật {'< 30%'} · Tự tắt {'≥ 45%'}
                   </Text>
                 </View>
                 <Text
@@ -286,19 +272,10 @@ export function DashboardScreen() {
                   {device.relayState ? 'Đang bật' : 'Đang tắt'}
                 </Text>
               </View>
-
-              <View style={styles.climateFooter}>
-                <Text style={styles.climateFooterTitle}>Trạng thái hoàn thiện Lab 3</Text>
-                <Text style={styles.climateFooterBody}>
-                  Đã hoàn tất Phase 1 (Nhóm 3 & 5, Random Walk & Hover SVG) và Phase 2 (Nhóm 2:
-                  Kiểm soát 2 cửa, Armed/Relay QoS 1, Đổi PIN Keypad 3x4, Nhật ký & Push 3 trạng
-                  thái).
-                </Text>
-              </View>
             </View>
           </View>
 
-          {/* Cột Phải 40% (4/10): Nhóm 5 (An toàn) + An ninh Cửa + Luật tự động */}
+          {/* Cột Phải 40%: An toàn + Cửa & An ninh + Luật tự động */}
           <View
             style={[
               styles.colRight,
@@ -306,7 +283,6 @@ export function DashboardScreen() {
               hoveredZone === 'safety' && styles.colElevatedZ,
             ]}
           >
-            {/* Vùng Nhóm 5: Nền cát ấm nhẹ phân biệt rõ */}
             <View
               style={[
                 styles.safetyZone,
@@ -314,11 +290,9 @@ export function DashboardScreen() {
               ]}
             >
               <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleWrap}>
-                  <Text style={styles.sectionTitle}>An toàn Môi trường (Nhóm 5)</Text>
-                  <Text style={styles.sectionSub}>
-                    Cảnh báo sớm Gas MQ2, bụi PM2.5, nguồn UPS và radar vật cản.
-                  </Text>
+                <View style={styles.sectionTitleRow}>
+                  <ShieldIcon size={17} color={colors.accent} />
+                  <Text style={styles.sectionTitle}>An toàn môi trường</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.sectionLinkBtn}
@@ -331,7 +305,8 @@ export function DashboardScreen() {
               <View style={[styles.grid, hoveredZone === 'safety' && styles.gridElevatedZ]}>
                 <SensorCard
                   label="Gas / Khói"
-                  hardwareTag="MQ2 · VP"
+                  hardwareTag="MQ2"
+                  icon={<FlameIcon size={14} color={colors.textPrimary} />}
                   valueText={String(telemetry.gasPpm)}
                   unit="ppm"
                   decimals={0}
@@ -345,7 +320,8 @@ export function DashboardScreen() {
                 />
                 <SensorCard
                   label="Bụi PM2.5"
-                  hardwareTag="GPIO 35"
+                  hardwareTag="ADC"
+                  icon={<WindIcon size={14} color={colors.textPrimary} />}
                   valueText={String(telemetry.pm25)}
                   unit="µg/m³"
                   decimals={0}
@@ -359,7 +335,8 @@ export function DashboardScreen() {
                 />
                 <SensorCard
                   label="Nguồn UPS"
-                  hardwareTag="GPIO 32"
+                  hardwareTag="ADC"
+                  icon={<BatteryIcon size={14} color={colors.textPrimary} />}
                   valueText={telemetry.upsVoltage.toFixed(2)}
                   unit="V"
                   decimals={2}
@@ -374,6 +351,7 @@ export function DashboardScreen() {
                 <SensorCard
                   label="Vật cản"
                   hardwareTag="HC-SR04"
+                  icon={<RadarIcon size={14} color={colors.textPrimary} />}
                   valueText={telemetry.distanceCm.toFixed(0)}
                   unit="cm"
                   decimals={0}
@@ -406,15 +384,12 @@ export function DashboardScreen() {
               />
             </View>
 
-            {/* Vùng Luật tự động hóa: Nền đá trung tính tách biệt */}
             <View style={styles.rulesZone}>
               <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionTitleRow}>
+                  <SlidersIcon size={16} color={colors.textPrimary} />
                   <Text style={styles.sectionTitle}>
-                    Luật tự động ({activeRules.length}/{rules.length} đang bật)
-                  </Text>
-                  <Text style={styles.sectionSub}>
-                    Đánh giá real-time trên Server Worker và gửi Push khi vi phạm ngưỡng.
+                    Luật tự động ({activeRules.length}/{rules.length})
                   </Text>
                 </View>
                 <TouchableOpacity style={styles.sectionLinkBtn} onPress={navigateToSecurity}>
@@ -468,26 +443,41 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   editorialHeader: {
-    marginBottom: spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.md,
   },
   metaLine: {
     fontSize: 13,
     color: colors.textSecondary,
-    marginBottom: 6,
   },
   pageTitle: {
     fontFamily: typography.serif,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '700',
     color: colors.textPrimary,
     letterSpacing: -0.4,
-    lineHeight: 32,
+    lineHeight: 30,
   },
-  pageLead: {
-    fontSize: 15,
-    color: colors.textSecondary,
-    marginTop: 6,
-    lineHeight: 22,
+  spikeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.dangerBg,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.danger,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    marginBottom: spacing.md,
+  },
+  spikeStripText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.danger,
   },
   apiErrorBox: {
     backgroundColor: colors.dangerBg,
@@ -601,23 +591,25 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
     marginBottom: spacing.md,
   },
-  sectionTitleWrap: {
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     flex: 1,
   },
+  inlineTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.textPrimary,
-  },
-  sectionSub: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 3,
-    lineHeight: 18,
   },
   sectionLinkBtn: {
     backgroundColor: colors.surface,
