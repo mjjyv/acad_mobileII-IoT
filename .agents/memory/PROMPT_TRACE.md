@@ -434,3 +434,15 @@
 4. **Ràng buộc bất biến:** Giữ nguyên hợp đồng 13 topic MQTT, `editorial-taste-ui`, không lộ secret.
 5. **Tiêu chí nghiệm thu:** `mobile` `tsc --noEmit` & `server` `tsc --noEmit && npm run build` đạt exit `0`; commit & push lên `origin/main`.
 6. **Quyết định xử lý:** Đã triển khai đầy đủ trên cả 3 phân hệ Firmware/Server/Mobile và đẩy lên GitHub (lưu ý người dùng cần copy `firmware/sketch.ino` mới lên Wokwi để có hiệu lực phần Edge ~0.8s).
+
+
+---
+
+## [TRACE-34] 2026-12-10 — Cưỡng chế Ngừng Tưới / Tắt Relay Tức Thì Khi Độ Ẩm Đất ≥ 45% Trên Cả 3 Tầng
+
+1. **Mục tiêu gốc:** Fix triệt để tình trạng độ ẩm đất `≥ 45%` nhưng Bơm tưới / Relay vẫn đang bật.
+2. **Đặc tả chuẩn hóa:**
+   - **Nguyên nhân gốc:** (a) Server `rule-engine.service.ts` dùng điều kiện `!device.securityArmed` (mà `securityArmed` mặc định `true`) và đòi `autoPumpWasOn || crossedWet` nên bỏ qua khi Relay đang bật sẵn; (b) Firmware `sketch.ino` bị `manualRelayOverride` chặn; (c) Mobile `useDashboardStore.ts` bị `simManualRelayOverride` giữ ON trong chế độ mô phỏng và chưa tự gửi lệnh tắt khi nhận live telemetry.
+   - **Khắc phục 3 tầng:** Khi `soilMoisture >= 45%` và **không có báo động xâm nhập cửa** (`!(securityArmed && (door1Open || door2Open))`), **luôn tắt Relay ngay lập tức** ở cả Firmware (`sketch.ino`), Server (`rule-engine.service.ts` + `mqtt.service.ts`) và Mobile/Web (`useDashboardStore.ts` cả Live MQTT lẫn Mô phỏng).
+3. **Phân hệ chịu tác động:** `firmware/sketch.ino`, `server/src/services/mqtt.service.ts`, `server/src/services/rule-engine.service.ts`, `mobile/src/features/dashboard/presentation/viewmodels/useDashboardStore.ts`, `.agents/memory/PROMPT_TRACE.md`.
+4. **Tiêu chí nghiệm thu:** `mobile` `tsc --noEmit` & `server` `tsc --noEmit && npm run build` đạt exit `0`; push `origin/main`.

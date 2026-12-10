@@ -428,18 +428,15 @@ void TaskSensors(void* pvParameters) {
       if (duration > 0) g_state.distanceCm = dist;
       if (changed) g_state.telemetryDirty = true;
 
-      // Tự động tưới với Hysteresis (< 30% bật, >= 45% tự tắt kể cả khi vừa tưới xong)
-      if (g_state.relayAutoOffAt == 0) {
+      // Tự động tưới với Hysteresis (< 30% bật, >= 45% luôn tự tắt trừ khi đang báo động xâm nhập)
+      bool intrusionActive = g_state.securityArmed && (g_state.door1Open || g_state.door2Open);
+      if (g_state.relayAutoOffAt == 0 && !intrusionActive) {
         if (!g_state.manualRelayOverride && soilPct < SOIL_DRY_THRESHOLD && !g_state.relayState) {
           applyRelayLocked(true, false);
           g_state.telemetryDirty = true;
           setOledBannerLocked("AUTO PUMP: ON", 2000);
           Serial.printf("[AUTO] Soil=%d%% < 30%% -> Relay ON\n", soilPct);
-        } else if (
-          soilPct >= SOIL_WET_THRESHOLD &&
-          g_state.relayState &&
-          (!g_state.manualRelayOverride || prevSoilPct < SOIL_WET_THRESHOLD)
-        ) {
+        } else if (soilPct >= SOIL_WET_THRESHOLD && g_state.relayState) {
           applyRelayLocked(false, false);
           g_state.telemetryDirty = true;
           setOledBannerLocked("AUTO PUMP: OFF", 2000);

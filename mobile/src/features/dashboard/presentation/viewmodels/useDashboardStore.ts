@@ -115,6 +115,7 @@ function getRuleSeverity(metric: AutomationRule['metric']): SecurityAlert['sever
 
 const LIVE_ALERT_DEDUP_MS = 30000;
 const liveAlertCooldowns: Record<string, number> = {};
+let lastAutoPumpOffSentAt = 0;
 
 function markAlertDispatched(alertType: string) {
   liveAlertCooldowns[alertType] = Date.now();
@@ -589,6 +590,30 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         for (const liveAlert of triggeredLiveAlerts) {
           dispatchLocalNotification(payload.deviceCode || prevState.device.deviceCode, liveAlert);
         }
+
+        // Bảo vệ Hysteresis ngay từ Client: nếu đất >= 45% mà Relay vẫn đang bật (không phải báo động cửa), tự gửi lệnh tắt bơm
+        const liveIntrusion =
+          payload.security.securityArmed &&
+          (payload.security.door1Open || payload.security.door2Open);
+        if (
+          !keepSimulated &&
+          realTelemetry.soilMoisture >= 45 &&
+          payload.relayState &&
+          !liveIntrusion &&
+          Date.now() - lastAutoPumpOffSentAt >= 4000
+        ) {
+          lastAutoPumpOffSentAt = Date.now();
+          const targetCode = payload.deviceCode || prevState.device.deviceCode;
+          const topics = buildDeviceTopics(targetCode);
+          mqttService.publishCommand(
+            topics.cmdRelay,
+            { relayState: false, manualOverride: false },
+            1
+          );
+          void deviceRepository
+            .controlDevice(targetCode, { relayState: false, manualOverride: false })
+            .catch(() => {});
+        }
       },
       onRelayState: (relayState) => {
         set((s) => {
@@ -879,15 +904,20 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
 
     const intrusionActive =
       (result.telemetry.door1Open || result.telemetry.door2Open) && state.device.securityArmed;
+    const wetSoilForceOff = !intrusionActive && result.telemetry.soilMoisture >= 45;
     let simRelayState = intrusionActive
       ? true
-      : state.simManualRelayOverride
-        ? state.device.relayState
-        : result.relayState;
+      : wetSoilForceOff
+        ? false
+        : state.simManualRelayOverride
+          ? state.device.relayState
+          : result.relayState;
     let simRelayReason: string | null = intrusionActive
       ? 'Còi/Đèn báo động xâm nhập (Mô phỏng)'
-      : state.simManualRelayOverride
-        ? state.relayReason || 'Điều khiển thủ công [Mô phỏng]'
+      : wetSoilForceOff
+        ? null
+        : state.simManualRelayOverride
+          ? state.relayReason || 'Điều khiển thủ công [Mô phỏng]'
         : result.telemetry.soilMoisture < 30 && result.relayState
           ? 'Bơm tưới tự động (Đất < 30%)'
           : result.relayState

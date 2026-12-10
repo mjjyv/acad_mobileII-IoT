@@ -231,7 +231,12 @@ class MqttService {
         };
         await redisCache.set(`device:${deviceCode}:latest`, JSON.stringify(latestSnapshot), 'EX', 300);
 
-        await evaluateTelemetryRules(updatedDevice, sensors, this.publishCommand);
+        await evaluateTelemetryRules(
+          updatedDevice,
+          sensors,
+          this.publishCommand,
+          security.securityArmed && (security.door1Open || security.door2Open)
+        );
         return;
       }
 
