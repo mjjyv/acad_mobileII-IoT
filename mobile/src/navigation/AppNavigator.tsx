@@ -24,6 +24,7 @@ import { SensorChartScreen } from '@/features/dashboard/presentation/screens/Sen
 import { useDashboardStore } from '@/features/dashboard/presentation/viewmodels/useDashboardStore';
 import { AlertDetailScreen } from '@/features/security/presentation/screens/AlertDetailScreen';
 import { ArchitectureScreen } from '@/features/security/presentation/screens/ArchitectureScreen';
+import { Lab3GuideScreen } from '@/features/security/presentation/screens/Lab3GuideScreen';
 import { SecurityScreen } from '@/features/security/presentation/screens/SecurityScreen';
 import { SettingsScreen } from '@/features/security/presentation/screens/SettingsScreen';
 import {
@@ -41,6 +42,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       Login: 'login',
       Architecture: 'architecture',
+      Lab3Guide: 'lab3-guide',
       AlertDetail: 'alert',
       MainTabs: {
         path: '',
@@ -337,6 +339,18 @@ export function AppNavigator() {
           component={ArchitectureScreen}
           options={{
             title: 'Kiến trúc hệ thống',
+            headerTitleStyle: {
+              fontFamily: typography.serif,
+              fontSize: 18,
+              fontWeight: '700',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="Lab3Guide"
+          component={Lab3GuideScreen}
+          options={{
+            title: 'Phân tích Lab 3 (Mobile & Web)',
             headerTitleStyle: {
               fontFamily: typography.serif,
               fontSize: 18,

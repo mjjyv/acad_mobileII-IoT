@@ -22,6 +22,7 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   AlertDetail: AlertDetailParams;
   Architecture: undefined;
+  Lab3Guide: undefined;
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -35,6 +36,12 @@ export function navigateToDashboard() {
 export function navigateToArchitecture() {
   if (navigationRef.isReady()) {
     navigationRef.navigate('Architecture');
+  }
+}
+
+export function navigateToLab3Guide() {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Lab3Guide');
   }
 }
 

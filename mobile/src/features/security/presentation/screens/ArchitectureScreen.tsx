@@ -24,6 +24,7 @@ import {
   navigateToCharts,
   navigateToControls,
   navigateToDashboard,
+  navigateToLab3Guide,
   navigateToSecurity,
 } from '@/navigation/navigationRef';
 
@@ -448,11 +449,16 @@ export function ArchitectureScreen() {
         <View style={styles.diagramStage}>
           {/* Tier 3 */}
           <View style={[styles.tierBox, styles.tier3Box]}>
-            <View style={styles.tierHeader}>
-              <View style={[styles.tierTag, { backgroundColor: colors.textPrimary }]}>
-                <Text style={styles.tierTagText}>Tầng 3 · 60%</Text>
+            <View style={styles.tierHeaderBetween}>
+              <View style={styles.tierHeader}>
+                <View style={[styles.tierTag, { backgroundColor: colors.textPrimary }]}>
+                  <Text style={styles.tierTagText}>Tầng 3 · 60%</Text>
+                </View>
+                <Text style={styles.tierTitle}>Mobile & Web App (React Native · Expo 54)</Text>
               </View>
-              <Text style={styles.tierTitle}>Mobile & Web App (React Native · Expo 54)</Text>
+              <TouchableOpacity style={styles.lab3InlineBtn} onPress={navigateToLab3Guide}>
+                <Text style={styles.lab3InlineBtnText}>Phân tích Lab 3 ›</Text>
+              </TouchableOpacity>
             </View>
             <View style={styles.nodeRow}>
               {renderNode('t3_ui', '5 Tabs & 2.5D SVG', 'Editorial UI · Zustand')}
@@ -690,7 +696,12 @@ export function ArchitectureScreen() {
             <Text style={styles.studyBadgeText}>Góc ôn tập · Không thuộc giao diện chính</Text>
           </View>
         </View>
-        <Text style={styles.pageTitle}>Kiến trúc tổng quan & Ánh xạ luồng</Text>
+        <View style={styles.headerTitleRow}>
+          <Text style={styles.pageTitle}>Kiến trúc tổng quan & Ánh xạ luồng</Text>
+          <TouchableOpacity style={styles.lab3HeroBtn} onPress={navigateToLab3Guide}>
+            <Text style={styles.lab3HeroBtnText}>Phân tích Lab 3 (Mobile & Web) cho người mới ›</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {isWide ? (
@@ -747,6 +758,45 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.textSecondary,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  lab3HeroBtn: {
+    backgroundColor: colors.textPrimary,
+    borderRadius: radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  lab3HeroBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.surface,
+  },
+  tierHeaderBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  lab3InlineBtn: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  lab3InlineBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   pageTitle: {
     fontFamily: typography.serif,
